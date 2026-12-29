@@ -1358,7 +1358,3 @@ error descriptions and a public accessibility statement. Adds axe browser
 regressions and a manual assistive-technology checklist. No schema, entitlement,
 billing or infrastructure changes. Verification and staging/production promotion
 remain pending. See app/docs/ACCESSIBILITY.md. No legal certification is claimed.
-
-## 0.25.0 release candidate — public meal planner
-
-[PR 57](https://github.com/lupu-spec/Landwolf/pull/57) adds /meals with two menus, 44 recipe cards, a local checklist and printable PDFs. No schema migration, account or billing changes. Includes dependency audit fixes. Deployment pending verification.
