@@ -889,6 +889,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             include_in_schema=False,
         )
 
+        @app.get("/meals", include_in_schema=False)
+        def meals() -> FileResponse:
+            return FileResponse(
+                static / "assets" / "meals" / "index.html",
+                media_type="text/html",
+                headers={"Cache-Control": "no-cache"},
+            )
+
+        app.add_api_route(
+            "/meals/",
+            public_pages.canonical_redirect("/meals"),
+            methods=["GET"],
+            include_in_schema=False,
+        )
+
         @app.get("/trial-terms", include_in_schema=False)
         def trial_terms() -> FileResponse:
             return FileResponse(static / "assets" / "trial-terms.html")

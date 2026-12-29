@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Meal planner</title>
+    <link rel="stylesheet" href="/assets/meals/style.css" />
+    <script defer src="/assets/meals/data.js"></script>
+    <script defer src="/assets/meals/app.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <div>
+        <button data-do="plan">Meal plan</button
+        ><button data-do="book">Recipes</button
+        ><button data-do="shop">Shopping list <span id="count"></span></button>
+      </div>
+    </nav>
+    <main></main>
+    <dialog><div id="modal"></div></dialog>
+    <div id="toast" role="status"></div>
+    <section id="paper"></section>
+    <noscript
+      >Enable JavaScript to choose recipes and build your shopping
+      list.</noscript
+    >
+  </body>
+</html>

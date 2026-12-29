@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "landwolf"
-version = "0.24.2"
+version = "0.25.0"
 description = "Authenticated, source-backed land discovery and scenario analysis"
 requires-python = ">=3.12"
 dependencies = [
@@ -25,7 +25,7 @@ dev = [
 include = ["landwolf*"]
 
 [tool.setuptools.package-data]
-landwolf = ["static/*", "static/assets/*"]
+landwolf = ["static/*", "static/assets/*", "static/assets/meals/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
