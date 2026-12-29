@@ -148,3 +148,19 @@ def test_home_renders_public_availability(
 def test_home_rejects_ambiguous_template(source: str) -> None:
     with pytest.raises(ValueError, match="one trial-offer visibility marker"):
         render_home(source, trial_enabled=True)
+
+
+def test_meals_public_without_session(client: TestClient) -> None:
+    response = client.get("/meals")
+    assert response.status_code == 200 and not response.history
+    assert "no-cache" in response.headers["cache-control"]
+    assert "script-src 'self'" in response.headers["content-security-policy"]
+    assert client.get("/meals/").url.path == "/meals"
+    html = BeautifulSoup(response.text, "html.parser")
+    assert html.select_one('meta[name="robots"][content*="noindex"]')
+    for asset in ("style.css", "data.js", "app.js", "pdf-lib.min.js"):
+        assert client.get(f"/assets/meals/{asset}").status_code == 200
+    for number in range(1, 45):
+        image = client.get(f"/assets/meals/{number}.webp")
+        assert image.headers["content-type"] == "image/webp"
+        assert image.content[8:12] == b"WEBP"

@@ -13,6 +13,13 @@ with ZipFile(wheels[-1]) as wheel:
         raise SystemExit("Wheel contains retired Saved implementation")
     required = {
         "landwolf/main.py",
+        "landwolf/static/assets/meals/index.html",
+        "landwolf/static/assets/meals/style.css",
+        "landwolf/static/assets/meals/data.js",
+        "landwolf/static/assets/meals/app.js",
+        "landwolf/static/assets/meals/pdf-lib.min.js",
+        "landwolf/static/assets/meals/pdf-lib-LICENSE.txt",
+        *(f"landwolf/static/assets/meals/{n}.webp" for n in range(1, 45)),
         "landwolf/public_pages.py",
         "landwolf/commercial.py",
         "landwolf/craigslist_regions.py",
