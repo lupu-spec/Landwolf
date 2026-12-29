@@ -4572,3 +4572,9 @@ See [commands, evidence and limits](RETAIL_WATCH_FOOTER_RELEASE.md),
 and [local AI record](factory-runs/retail-watch-footer-20261108/local-ai.json).
 This documentation-only sign-off does not redeploy or relabel observed runtimes.
 
+
+## 0.25.0 public meal planner
+
+The public /meals page has two menus, 44 illustrated recipes, a grocery checklist and local PDF generation. The planner uses browser storage only. The existing authenticated API and billing checks are unchanged.
+
+Before promotion, local Chromium exercised recipe replacement, checklist persistence, printable output and downloads. The 44 card texts were checked in both print and PDF outputs. Both preset lists matched the source quantities. The first build without isolation lacked setuptools. The isolated build and package check passed. PR 57 initially reported a factory dependency audit failure. The follow-up updates the affected JavaScript and Python dependencies without changing deployment targets. See PR 57 for final checks.
