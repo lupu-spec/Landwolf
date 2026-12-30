@@ -1,0 +1,227 @@
+"""XField wire contracts on a fake transport. No live accounts, prompts or charges."""
+
+import json
+from collections import Counter
+
+import httpx
+import pytest
+from pydantic import SecretStr
+
+from landwolf import studio
+from landwolf.studio_models import REFERENCE, discover
+from landwolf.studio_requests import Run, media
+
+BASE = studio.PREFIX
+KIMI = REFERENCE[0].id
+MSG = {"role": "user", "content": "Hello"}
+BODY = {"model": KIMI, "messages": [MSG]}
+JOB = {"model": "pinkcherry-1.8", "request_id": "job-1", "action": "poll"}
+
+
+@pytest.fixture(autouse=True)
+def isolated(client):
+    client.app.state.settings.xfield_api_key = None
+
+
+@pytest.fixture
+def upstream(monkeypatch):
+    calls = []
+
+    def respond(req):
+        calls.append(req)
+        assert req.url.host == "xfield.cloud.brutal.ai"
+        assert req.headers["authorization"] == "Bearer fixture"
+        assert "cookie" not in req.headers and "x-csrf-token" not in req.headers
+        if req.url.path.endswith("/models"):
+            kind = req.url.params.get("kind", "chat")
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"id": m.id or "qwen-edit-live", "name": m.name}
+                        for m in REFERENCE
+                        if m.kind == kind
+                    ]
+                },
+            )
+        if req.url.path.endswith("/completions"):
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"reasoning":"hidden"}}]}\n\n'
+                'data: {"choices":[{"delta":{"content":"Hi!"}}]}\n\n'
+                'data: {"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":2}}\n\n'
+                "data: [DONE]\n\n",
+            )
+        if req.method == "POST":
+            return httpx.Response(
+                202, json={"request_id": "job-1", "status_url": "https://invalid.test/"}
+            )
+        if req.url.path.endswith("/status"):
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        if req.method == "PUT":
+            return httpx.Response(204)
+        return httpx.Response(
+            200, json={"video": {"url": "https://example.org/run.mp4"}, "seed": 42}
+        )
+
+    monkeypatch.setattr(
+        studio,
+        "client",
+        lambda secret: httpx.AsyncClient(
+            transport=httpx.MockTransport(respond), headers={"Authorization": f"Bearer {secret}"}
+        ),
+    )
+    return calls
+
+
+def test_no_anonymous_access(client):
+    response = client.get("/studio", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/?open=studio"
+    for path, body in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+        assert client.post(BASE + path, json=body).status_code == 401
+
+
+def test_no_customer_access(client, signed_in, upstream):
+    client.app.state.settings.owner_account_id = "00000000-0000-0000-0000-000000000001"
+    assert client.get("/studio").status_code == 403
+    for path, body in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+        assert client.post(BASE + path, headers=signed_in, json=body).status_code == 403
+    assert not upstream
+
+
+def test_csrf_and_missing_key(client, owner_signed_in, upstream):
+    for headers in (
+        {"Origin": "https://invalid.test"},
+        {"X-CSRF-Token": ""},
+        {"X-LandWolf-Client": ""},
+    ):
+        for path, data in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+            assert (
+                client.post(BASE + path, headers=owner_signed_in | headers, json=data).status_code
+                == 403
+            )
+    assert client.post(BASE + "/run", headers=owner_signed_in, json=BODY).status_code == 409
+    res = client.post(BASE + "/models", headers=owner_signed_in, json={})
+    assert res.json()["source"] == "offline"
+    assert Counter(m["kind"] for m in res.json()["models"]) == {"chat": 10, "video": 5, "image": 2}
+    assert res.headers["cache-control"] == "no-store"
+    assert not upstream
+
+
+def test_live_models_and_chat(client, owner_signed_in, upstream):
+    client.app.state.settings.xfield_api_key = SecretStr("fixture")
+    headers = owner_signed_in | {"X-XField-Key": "ignored"}
+    response = client.post(BASE + "/models", headers=headers, json={})
+    models = response.json()["models"]
+    assert "fixture" not in response.text
+    assert any(m["id"] == "qwen-edit-live" and m["images"] == 3 for m in models)
+    assert len(upstream) == 3
+    res = client.post(BASE + "/run", json=BODY, headers=headers)
+    assert res.status_code == 200
+    assert [json.loads(line) for line in res.text.splitlines()] == [
+        {"text": "Hi!"},
+        {"usage": {"prompt_tokens": 1, "completion_tokens": 2}},
+        {"done": True},
+    ]
+    assert len(upstream) == 4
+    assert json.loads(upstream[-1].content) == BODY | {"max_tokens": 1024, "stream": True}
+    images = {"files": ["data:image/png;base64,AA==", "data:video/mp4;base64,AA=="]}
+    spec = BODY | {
+        "messages": [MSG | images],
+        "effort": "low",
+        "temperature": 0,
+        "system": "Concise",
+    }
+    assert client.post(BASE + "/run", json=spec, headers=headers).status_code == 200
+    sent = json.loads(upstream[-1].content)
+    assert sent["reasoning_effort"] == "low" and sent["temperature"] == 0
+    assert [p["type"] for p in sent["messages"][1]["content"]] == ["text", "image_url", "video_url"]
+    assert client.post("/api/auth/logout", headers=headers, json={}).status_code == 200
+    assert client.post(BASE + "/run", json=BODY, headers=headers).status_code == 401
+
+
+def test_dynamic_catalog():
+    assert [m.id for m in discover({"chat": [{"id": "new-model"}, {"id": "../b"}, None]})] == [
+        "new-model"
+    ]
+    extra = discover(
+        {"image": [{"id": "new-image", "input_schema": {"properties": {"size": {}}}}]}
+    )[0]
+    assert media(Run.model_validate(BODY | {"options": {"size": 512}}), extra) == {
+        "prompt": "Hello",
+        "size": 512,
+    }
+
+
+def test_all_media_routes(client, owner_signed_in, upstream):
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+    for m in REFERENCE:
+        if m.kind == "chat":
+            continue
+        model = m.id or "qwen-edit-live"
+        spec = {
+            "model": model,
+            "messages": [MSG | {"files": ["data:image/png;base64,AA=="] if m.required else []}],
+        }
+        res = client.post(BASE + "/run", json=spec, headers=headers)
+        assert res.json() == {"request_id": "job-1"}
+        assert upstream[-1].url.path == "/api/v1/queue/" + model
+        if m.required:
+            assert ("image_url" if m.images == 1 else "image_urls") in json.loads(
+                upstream[-1].content
+            )
+    res = client.post(BASE + "/job", json=JOB, headers=headers)
+    assert res.json() == {
+        "status": "COMPLETED",
+        "seed": 42,
+        "links": ["https://example.org/run.mp4"],
+    }
+    res = client.post(BASE + "/job", json=JOB | {"action": "cancel"}, headers=headers)
+    assert res.json()["status"] == "CANCEL_REQUESTED" and upstream[-1].method == "PUT"
+    assert upstream[-1].url.path == "/api/v1/queue/pinkcherry-1.8/requests/job-1/cancel"
+
+
+def test_reject_unsafe_inputs(client, owner_signed_in, upstream):
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+    for patch in (
+        {"model": "../models"},
+        {"model": "unknown"},
+        {"max_tokens": 0},
+        {"max_tokens": 922001},
+        {"effort": "none"},
+        {"messages": [MSG | {"files": ["file:///test"]}]},
+        {"messages": [{"role": "system", "content": "hidden"}]},
+        {"messages": [MSG | {"files": ["data:image/png;base64,AA=="] * 5}]},
+        {"model": "wan-3.0-prime-uncensored"},
+        {"model": "pinkcherry-1.8", "options": {"duration": 16}},
+        {"model": "pinkcherry-1.8", "options": {"webhook_url": "https://invalid.test"}},
+        {"model": "pinkcherry-1.8", "options": {"loras": [{"path": "../other"}]}},
+    ):
+        assert client.post(BASE + "/run", json=BODY | patch, headers=headers).status_code == 422
+    assert all(req.method == "GET" for req in upstream)
+    for key in ("model", "request_id"):
+        for bad in ("x/../../y", "x?y", "%0a", ".", "x" * 129):
+            res = client.post(BASE + "/job", json=JOB | {key: bad}, headers=headers)
+            assert res.status_code == 422
+    assert (
+        client.post(BASE + "/job", json=JOB | {"extra": "*" * 16384}, headers=headers).status_code
+        == 413
+    )
+
+
+@pytest.mark.parametrize("code", [401, 402, 403, 429, 503, 302])
+def test_provider_errors_are_redacted(client, owner_signed_in, monkeypatch, code):
+    def response(request):
+        return httpx.Response(
+            code, text="never expose provider payload", headers={"location": "https://invalid.test"}
+        )
+
+    monkeypatch.setattr(
+        studio, "client", lambda _: httpx.AsyncClient(transport=httpx.MockTransport(response))
+    )
+    res = client.post(
+        BASE + "/models", json={}, headers=owner_signed_in | {"X-XField-Key": "fixture"}
+    )
+    assert (
+        res.status_code == 502 and "provider payload" not in res.text and "fixture" not in res.text
+    )

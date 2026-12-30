@@ -34,6 +34,16 @@ await build({
   outfile: `${output}/assets/lupuspec.js`,
   minify: true,
 });
+await build({
+  entryPoints: ["web/studio.ts"],
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+  outfile: `${output}/assets/studio.js`,
+  minify: true,
+});
+await copyFile("web/studio.html", `${output}/studio.html`);
+await copyFile("web/studio.css", `${output}/assets/studio.css`);
 await copyFile("web/lupuspec.html", `${output}/lupuspec.html`);
 await copyFile("web/lupuspec.css", `${output}/assets/lupuspec.css`);
 await copyFile("web/index.html", `${output}/index.html`);
