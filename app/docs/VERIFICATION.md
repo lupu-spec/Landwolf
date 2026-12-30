@@ -125,9 +125,8 @@ The streaming and handoff test uses fixtures. No paid inference was run.
 Both deployments have the same Git tree as candidate
 `21510d65cd1a4c8e773dd5ca2607c6d51696982a`.
 [Application CI](https://github.com/lupu-spec/Landwolf/actions/runs/52674399304)
-passed 30 frontend checks, 798 non-browser cases, 179 browser journeys,
-PostgreSQL integration, a 49-table dump and restore and independent header
-comparisons. The two browser engine comparisons also ran in a separate job.
+passed the full checks including PostgreSQL integration, 49-table dump and
+restore, browser journeys and independent header comparisons.
 [Legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52674399268) and
 [factory](https://github.com/lupu-spec/Landwolf/actions/runs/52674399369) also passed.
 
