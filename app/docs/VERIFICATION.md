@@ -1,5 +1,114 @@
 # LandWolf verification
 
+## v0.27.0 — LandWolf workspace sign-in
+
+[PR #60](https://github.com/lupu-spec/Landwolf/pull/60) updates the landing
+page in `web/index.html`, `web/assets/landing.css`, `web/theme-preference.ts`,
+`web/styles.css`, `web/graphite.css`, `web/app.ts` and `web/landing.ts`.
+The original LandWolf wordmark and Studio terrain appear with the existing
+compass and model-library icons. The signed-out header uses the Studio layout.
+The shared authenticated controls and app theme settings remain intact.
+`web/help-guide.ts`, `docs/APPEARANCE.md` and `docs/BRUTAL_STUDIO.md` explain
+the two choices and the appearance. `scripts/check_package.py` verifies the
+new CSS in the wheel and new sources in the archive. Release metadata changes
+in `landwolf/version.py`,
+`pyproject.toml`, `uv.lock`, `package.json` and `package-lock.json` change
+only the app version.
+
+`tests/test_browser.py` retains the responsive word-spacing regression for the
+new heading text. `tests/test_landing_browser.py` covers the default destination,
+registration, keyboard navigation, switching from a direct Studio link, unknown
+destinations, failed login and retry, owner login, standard customer denial and
+return to Property Search, and sign-out. The Studio route and APIs still enforce
+the configured owner ID. Login verification used synthetic accounts only.
+
+- Staging `6b5260b1c4c97041f2dfab132aa8a4f4b5d319d5` went live at 2026-12-30 11:32:04 UTC in Render deployment `dep-dcqemlpksfps738uqlg0`.
+- Production `47f915bbd958065cf83c837d4bb73842c5e30469` went live at 2026-12-30 11:33:53 UTC in Render deployment `dep-dcqenqijnfac73f9netg`.
+
+Both deployments have the same Git tree as candidate
+`2740de4e016c870eef3dbe3ef6d0e8f6a9e91253`.
+[Application CI](https://github.com/lupu-spec/Landwolf/actions/runs/52734976979)
+passed 30 frontend checks, 798 non-browser cases, 179 browser journeys,
+PostgreSQL integration, a 49-table dump and restore and independent header
+comparisons. The two browser engine comparisons also ran in a separate job.
+[Legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52734977114) and
+[factory](https://github.com/lupu-spec/Landwolf/actions/runs/52734976990) also passed.
+
+Commands below ran from app/ unless noted. Passed means exit 0. Local browser
+checks used the Playwright Python v1.62.0-noble image. The database was a
+disposable PostgreSQL 18 container. Git checks ran from the repository root.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check` | Passed |
+| `uv sync --frozen --dev` | Passed |
+| `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts` | Passed |
+| `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts` | Passed |
+| `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed |
+| `.venv/bin/python scripts/check_postgres.py` | Passed |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_landing_browser.py` | Passed |
+| `.venv/bin/pytest -q -m browser` | Passed |
+| `.venv/bin/python -m build` | Passed |
+| `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf` | Passed |
+| `.venv/bin/pip-audit --local --skip-editable` | Passed |
+| `npm audit --audit-level=moderate` | Passed |
+| `npm run secrets` | Passed |
+| `git diff --check` | Passed |
+| `git status --short` | Passed |
+| `.venv/bin/python scripts/check_restore.py` in GitHub Actions | Passed |
+| `PYTHONPATH=. .venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `npm ci --no-fund` and `npm run build` with the Dockerfile frontend inputs | Passed |
+| `.venv/bin/python ../../research/landing/hosted-landing.py staging 6b5260b1c4c97041f2dfab132aa8a4f4b5d319d5` | Passed |
+| `.venv/bin/python ../../research/landing/hosted-landing.py production 47f915bbd958065cf83c837d4bb73842c5e30469` | Passed |
+| `npm run build` and `.venv/bin/pytest -q tests/test_landing_browser.py tests/test_studio_browser.py` | Passed after correcting a new assertion, 7 tests |
+| `.venv/bin/python ../../research/landing/screens.py` | Passed after restarting the local app with the rebuilt HTML |
+| `.venv/bin/ruff format tests/test_landing_browser.py tests/test_browser.py` and `node_modules/.bin/prettier --write` on the changed web files | Passed |
+| `git diff --cached --check` and `npm run secrets` before publication | Passed |
+| `.venv/bin/python ../../research/landing/ax.py` | Passed, no axe findings in the 12 Chromium mobile states checked |
+| `sha256sum web/assets/landwolf-logo.jpg` | Passed, exact supplied artwork digest |
+| `git diff --exit-code --stat` comparing the release trees to the tested branch | Passed |
+
+The first local screenshot attempt timed out against the previous in-memory
+template. A restart loaded the new HTML. The first targeted browser run
+reported two failures because Playwright did not classify a disabled fieldset
+as a disabled control. The tests now check both the native fieldset property
+and a disabled child input. A host-only diagnostic invocation
+(`.venv/bin/pytest -q -x tests/test_landing_browser.py -k 'owner_login and chromium' --tb=short`)
+could not overwrite the container-owned screenshot. The repeat run in the
+original Playwright image passed on both engines. The local full browser
+run on the initial layout was stopped when the Studio styling replaced it.
+The disposable database container name was briefly still reserved during
+replacement. A fresh PostgreSQL container and clean run covered the final tree.
+
+The initial Studio-styled candidate failed the hosted header comparison.
+A positioned page body made the absolute screen-reader label depend on form
+height. Removing that positioning restored matching computed styles. An
+opaque header and a borderless appearance control also resolved paint
+differences along the edges of the control. No checks or tolerances changed.
+`PYTHONPATH=.:tests .venv/bin/python ../../research/landing/compare.py 360 390 834 1440`
+then matched all guest styles and the 390, 834 and 1440 px screenshots.
+An intermediate diagnostic capture needed a Path object to save the PNGs.
+The final CSS passed the local frontend checks, full local browser journey and
+all hosted gates. Earlier local API and database checks involved no changed
+backend logic. The PR gates ran independently on the final commit.
+
+The temporary read-only HTTPS checks compared the service commit, version,
+health, billing mode, signed-out session, CRM and Studio endpoint denials,
+security headers and deployed asset digests against the Dockerfile frontend
+build. Desktop and phone browsers checked both choices, the logo, recovery
+dialog, direct Studio link and signup visibility. No owner credentials or paid
+model calls were used.
+
 ## v0.26.1 — LandWolf AI Studio branding
 
 [PR #59](https://github.com/lupu-spec/Landwolf/pull/59) updates
@@ -16,8 +125,9 @@ The streaming and handoff test uses fixtures. No paid inference was run.
 Both deployments have the same Git tree as candidate
 `21510d65cd1a4c8e773dd5ca2607c6d51696982a`.
 [Application CI](https://github.com/lupu-spec/Landwolf/actions/runs/52674399304)
-passed the full checks including PostgreSQL integration, 49-table dump and
-restore, browser journeys and independent header comparisons.
+passed 30 frontend checks, 798 non-browser cases, 179 browser journeys,
+PostgreSQL integration, a 49-table dump and restore and independent header
+comparisons. The two browser engine comparisons also ran in a separate job.
 [Legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52674399268) and
 [factory](https://github.com/lupu-spec/Landwolf/actions/runs/52674399369) also passed.
 
