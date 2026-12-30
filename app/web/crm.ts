@@ -736,7 +736,7 @@ export function setupCRM(api: Api) {
     clear();
     active = true;
     const stamp = sequence;
-    const studio = node("a", "Open Brutal AI Studio");
+    const studio = node("a", "Open LandWolf AI Studio");
     studio.href = "/studio";
     studio.className = "button";
     panel.append(

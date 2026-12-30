@@ -1,6 +1,6 @@
-# Brutal AI Studio for L91
+# LandWolf AI Studio for L91
 
-Open **L91 CRM → Open Brutal AI Studio** or visit [/studio](https://landwolf.ai/studio).
+Open **L91 CRM → Open LandWolf AI Studio** or visit [/studio](https://landwolf.ai/studio).
 The application returns the signed-in LandWolf owner to the studio after login.
 The server checks the same immutable owner ID as the CRM on the page and every
 API request. A customer, subscriber or project connector cannot use it. A service
@@ -12,7 +12,7 @@ are required.
 1. In [XField](https://xfield.cloud.brutal.ai/sign-in), confirm the content policy
    and create a key under Console → API keys. Media access can require the first
    card payment. Check your prepaid balance and rates before generating.
-2. Choose **Connect XField** in the sidebar. A tab key travels over HTTPS to
+2. Choose **Connect API** in the sidebar. A tab key travels over HTTPS to
    LandWolf and on to XField. Closing or reloading clears it. For persistent
    access an operator can instead set the server secret `XFIELD_API_KEY` on
    the intended Render service and deploy. Server configuration takes precedence.

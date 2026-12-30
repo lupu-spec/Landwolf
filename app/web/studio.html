@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="color-scheme" content="dark" />
-    <title>Brutal AI Studio · LandWolf</title>
+    <title>LandWolf AI Studio</title>
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/assets/studio.css" />
     <script type="module" src="/assets/studio.js"></script>
@@ -125,7 +125,7 @@
       <div class="rail-end">
         <button id="connect">
           <svg><use href="#i-key" /></svg
-          ><span id="connection">Connect XField</span><span class="dot"></span>
+          ><span id="connection">Connect API</span><span class="dot"></span>
         </button>
         <div class="identity">
           <a href="/?open=crm" title="Back to L91 CRM"
@@ -161,27 +161,16 @@
         </button>
       </header>
       <canvas id="terrain" aria-hidden="true"></canvas>
-      <section id="stage" aria-label="Brutal AI Studio">
+      <section id="stage" aria-label="LandWolf AI Studio">
         <div id="messages" role="log" aria-label="Conversation" hidden></div>
         <div id="welcome">
-          <svg id="wolf" viewBox="0 0 100 88" aria-hidden="true">
-            <defs>
-              <linearGradient id="fur" x2="0" y2="1">
-                <stop stop-color="#ffffff" />
-                <stop offset="1" stop-color="#85bcff" />
-              </linearGradient>
-            </defs>
-            <g id="half" stroke="none" fill="url(#fur)">
-              <path d="M3 1 30 16 44 12 33 22 14 13 18 35 9 44 12 31Z" />
-              <path d="m3 55 21-29 13 5-14 3-7 12 13 8-7 1 15 17-28-20Z" />
-              <path d="m22 39 17 7 5 17-8-12Z" />
-              <path d="m39 30 11-13v39l-4-15Z" opacity=".55" />
-              <path d="m36 56 10 14-4 5 8 7v5l-15-12 4-5Z" />
-              <path d="M43 69h7v8Z" fill="#70aeff" />
-            </g>
-            <use href="#half" transform="translate(100 0) scale(-1 1)" />
-          </svg>
-          <div class="eyebrow">Brutal AI Studio</div>
+          <img
+            class="studio-logo"
+            src="/assets/landwolf-logo.webp"
+            width="1536"
+            height="512"
+            alt="LandWolf"
+          />
           <h1>What are we building?</h1>
         </div>
         <div id="composer">
