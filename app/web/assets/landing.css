@@ -1,7 +1,6 @@
 /* The signed-out screen shares Studio's backdrop, terrain and wordmark.
    Keep the application dock and workspace palettes intact after login. */
 body:has(#auth-view:not([hidden])) {
-  position: relative;
   isolation: isolate;
   min-height: 100svh;
   background:
@@ -22,7 +21,7 @@ body:has(#auth-view:not([hidden])) {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  mask-image: linear-gradient(transparent, #000 26%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent 18%, #000 35%, #000 82%, transparent);
 }
 .site-header:has(#main-nav[hidden]) {
   display: grid;
@@ -32,7 +31,7 @@ body:has(#auth-view:not([hidden])) {
   gap: clamp(10px, 3vh, 40px) 0;
   border: none;
   box-shadow: none;
-  background: transparent;
+  background: #090c12;
   color-scheme: dark;
   --ink: #f2f5fb;
   --muted: #c6cdd9;
@@ -58,6 +57,11 @@ body:has(#auth-view:not([hidden])) {
 .site-header:has(#main-nav[hidden]) .account-tools {
   grid-area: 1 / 2;
   justify-self: end;
+}
+.site-header:has(#main-nav[hidden]) .theme-control {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .navigation-dock:has(#main-nav[hidden]) {
   grid-area: 1 / 1;
