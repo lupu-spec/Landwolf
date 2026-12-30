@@ -8,9 +8,9 @@
     />
     <meta
       name="description"
-      content="Research US land with LandWolf: connected official sale inventories, property records and transparent deal scenarios. Coverage varies by source."
+      content="Sign in to LandWolf Property Search to research US land, official sale listings and deal scenarios, or open LandWolf AI Studio with an authorized L91 account."
     />
-    <title>LandWolf — US Land Research &amp; Property Intelligence</title>
+    <title>LandWolf — Property Search &amp; AI Studio</title>
     <link rel="canonical" href="https://landwolf.ai/" />
     <meta name="theme-color" content="#e8e9ee" />
     <script src="/assets/theme-init.js"></script>
@@ -265,230 +265,279 @@
     </header>
     <main id="main" tabindex="-1">
       <section id="auth-view" class="auth-layout">
-        <div class="auth-story">
-          <div class="story-shade"></div>
-          <div class="story-copy">
-            <p class="eyebrow light">PROPERTY INTELLIGENCE, WITH PERSPECTIVE</p>
-            <h1>
-              Find the land.<br /><span class="story-heading-line"
-                >Understand</span
+        <div class="story-copy">
+          <p class="eyebrow">WELCOME TO LANDWOLF</p>
+          <h1 id="workspace-choice">
+            Choose your <span class="story-heading-line">workspace</span>
+          </h1>
+          <fieldset
+            class="workspace-options"
+            id="workspace-options"
+            aria-labelledby="workspace-choice"
+          >
+            <label class="workspace-option property-option">
+              <input
+                id="property-option"
+                type="radio"
+                name="destination"
+                value="property"
+                checked
+                aria-labelledby="property-name"
+                aria-describedby="property-description"
+              />
+              <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span class="option-name" id="property-name"
+                >LandWolf Property Search</span
               >
-              <em>the opportunity.</em>
-            </h1>
-            <p>
-              Explore source-backed listings. Investigate the risks. Know your
-              numbers before you make a move.
-            </p>
-            <div class="story-features">
-              <span>Official-source records</span
-              ><span>Transparent deal scenarios</span
-              ><span>Source-backed research</span>
-            </div>
-          </div>
+              <span class="option-description" id="property-description"
+                >Explore listings, research land and evaluate deals.</span
+              >
+            </label>
+            <label class="workspace-option studio-option">
+              <canvas id="studio-landscape" aria-hidden="true"></canvas>
+              <input
+                id="studio-option"
+                type="radio"
+                name="destination"
+                value="studio"
+                aria-labelledby="studio-name"
+                aria-describedby="studio-restriction studio-description"
+              />
+              <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10 3c1 7 2 8 9 9-7 1-8 2-9 9-1-7-2-8-9-9 7-1 8-2 9-9ZM19 1v6m-3-3h6m-2 13v4m-2-2h4"
+                />
+              </svg>
+              <span class="option-name" id="studio-name"
+                >LandWolf AI Studio</span
+              >
+              <span class="option-description" id="studio-description"
+                >Chat, create media and share work with Codex.</span
+              >
+              <span class="studio-lock" id="studio-restriction">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+                >Owner only
+              </span>
+            </label>
+          </fieldset>
           <p class="photo-credit">
-            Land photography: Texas General Land Office
+            Land photography by the Texas General Land Office
           </p>
         </div>
         <div class="auth-panel">
           <div class="auth-content">
-            <p class="eyebrow">WELCOME TO LANDWOLF</p>
-            <h2 id="auth-title">
-              Your next opportunity
-              <span class="auth-heading-line">starts here.</span>
-            </h2>
-            <p class="muted">
-              Sign in to search, research properties, and run deal scenarios.
-              Build a clearer picture before you make a move.
-            </p>
-            <p class="muted">
-              Standard memberships cost $29/month or $299/year. Invited pilots
-              and owner-granted complimentary accounts have separate terms.
-              Creating an account alone never starts billing.
-            </p>
-            <p id="facebook-trial-offer" class="muted" hidden>
-              Thanks for considering our feedback trial. The survey requirements
-              and billing protections are explained below.
-            </p>
-            <p class="muted" id="trial-signup-offer" hidden>
-              Eligible new users can choose up to 90 days of free access after
-              signup. Saving a payment method with Stripe does not start a
-              charge. To keep the promotional access, complete brief, honest
-              feedback check-ins on days 30, 60 and 90. Miss a check-in? We'll
-              email you at least seven days before any potential $29/month
-              billing, with the exact start date and a chance to complete
-              feedback or cancel online. No retroactive trial charges. Complete
-              all three surveys, and the trial ends without automatic billing.
-              You can choose a paid plan separately.
-              <a href="/trial-terms">Read full trial terms</a>.
-            </p>
-            <div
-              class="segmented auth-tabs"
-              role="group"
-              aria-label="Account action"
-            >
-              <button id="login-tab" aria-pressed="true">Sign in</button
-              ><button id="register-tab" aria-pressed="false">
-                Create account
-              </button>
-            </div>
-            <form id="auth-form">
-              <label for="email">Email address</label
-              ><input
-                id="email"
-                aria-describedby="auth-message"
-                name="email"
-                type="email"
-                maxlength="254"
-                autocomplete="username"
-                placeholder="you@example.com"
-                required
-              />
-              <label for="password">Password</label
-              ><input
-                id="password"
-                aria-describedby="password-help auth-message"
-                name="password"
-                type="password"
-                minlength="12"
-                maxlength="128"
-                autocomplete="current-password"
-                placeholder="At least 12 characters"
-                required
-              />
-              <p id="password-help" class="input-note">
-                Use a unique password of 12–128 characters.
-              </p>
-              <fieldset
-                id="registration-profile"
-                class="registration-profile"
-                hidden
-                disabled
+            <p class="eyebrow" id="auth-action">SIGN IN TO</p>
+            <h2 id="auth-title" aria-live="polite">
+              LandWolf
+              <span class="auth-heading-line" id="auth-destination"
+                >Property Search</span
               >
-                <legend>Tell us about yourself</legend>
-                <label for="signup-name">Full name</label
+            </h2>
+            <div id="studio-denied" hidden>
+              <p role="alert">
+                This account doesn’t have access to AI Studio. Sign out to use
+                the L91 owner account, or continue with your current account.
+              </p>
+              <a href="/" class="button primary full"
+                >Continue to Property Search
+                <span aria-hidden="true">→</span></a
+              >
+            </div>
+            <div id="auth-controls">
+              <p id="studio-access" class="muted" hidden>
+                Sign in with your L91 owner account to open AI Studio.
+              </p>
+              <div
+                class="segmented auth-tabs"
+                id="auth-tabs"
+                role="group"
+                aria-label="Account action"
+              >
+                <button id="login-tab" aria-pressed="true">Sign in</button
+                ><button id="register-tab" aria-pressed="false">
+                  Create account
+                </button>
+              </div>
+              <form id="auth-form" method="post">
+                <label for="email">Email address</label
                 ><input
-                  id="signup-name"
-                  autocomplete="name"
-                  maxlength="120"
+                  id="email"
+                  aria-describedby="auth-message"
+                  name="email"
+                  type="email"
+                  maxlength="254"
+                  autocomplete="username"
+                  placeholder="you@example.com"
                   required
                 />
-                <label for="signup-use">How will you use LandWolf?</label
-                ><select id="signup-use" required>
-                  <option value="">Choose your primary use</option>
-                  <option value="investing">Find investment properties</option>
-                  <option value="research">Research land or property</option>
-                  <option value="deal_analysis">Evaluate deals</option>
-                  <option value="client_work">Support clients</option>
-                  <option value="development">
-                    Plan development or construction
-                  </option>
-                  <option value="personal">Find land for personal use</option>
-                  <option value="exploring">Explore the tool</option>
-                  <option value="other">Other</option>
-                </select>
-                <div class="signup-grid">
-                  <label
-                    >Company (optional)<input
-                      id="signup-company"
-                      autocomplete="organization"
-                      maxlength="160"
-                  /></label>
-                  <label
-                    >Job title (optional)<input
-                      id="signup-title"
-                      autocomplete="organization-title"
-                      maxlength="120"
-                  /></label>
-                  <label
-                    >Phone (optional)<input
-                      id="signup-phone"
-                      type="tel"
-                      autocomplete="tel"
-                      maxlength="32"
-                      placeholder="+1 555 010 1234"
-                  /></label>
+                <label for="password">Password</label
+                ><input
+                  id="password"
+                  aria-describedby="password-help auth-message"
+                  name="password"
+                  type="password"
+                  minlength="12"
+                  maxlength="128"
+                  autocomplete="current-password"
+                  placeholder="At least 12 characters"
+                  required
+                />
+                <p id="password-help" class="input-note">
+                  Use a unique password of 12–128 characters.
+                </p>
+                <fieldset
+                  id="registration-profile"
+                  class="registration-profile"
+                  hidden
+                  disabled
+                >
+                  <legend>Tell us about yourself</legend>
+                  <label for="signup-name">Full name</label
+                  ><input
+                    id="signup-name"
+                    autocomplete="name"
+                    maxlength="120"
+                    required
+                  />
+                  <label for="signup-use">How will you use LandWolf?</label
+                  ><select id="signup-use" required>
+                    <option value="">Choose your primary use</option>
+                    <option value="investing">
+                      Find investment properties
+                    </option>
+                    <option value="research">Research land or property</option>
+                    <option value="deal_analysis">Evaluate deals</option>
+                    <option value="client_work">Support clients</option>
+                    <option value="development">
+                      Plan development or construction
+                    </option>
+                    <option value="personal">Find land for personal use</option>
+                    <option value="exploring">Explore the tool</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <div class="signup-grid">
+                    <label
+                      >Company (optional)<input
+                        id="signup-company"
+                        autocomplete="organization"
+                        maxlength="160"
+                    /></label>
+                    <label
+                      >Job title (optional)<input
+                        id="signup-title"
+                        autocomplete="organization-title"
+                        maxlength="120"
+                    /></label>
+                    <label
+                      >Phone (optional)<input
+                        id="signup-phone"
+                        type="tel"
+                        autocomplete="tel"
+                        maxlength="32"
+                        placeholder="+1 555 010 1234"
+                    /></label>
+                    <div>
+                      <label for="signup-industry">Industry (optional)</label
+                      ><select id="signup-industry">
+                        <option value="">Choose industry</option>
+                        <option value="real_estate">Real estate</option>
+                        <option value="construction">
+                          Construction &amp; trades
+                        </option>
+                        <option value="woodworking">
+                          Woodworking &amp; manufacturing
+                        </option>
+                        <option value="technology">Technology &amp; AI</option>
+                        <option value="finance">Finance &amp; lending</option>
+                        <option value="professional_services">
+                          Professional services
+                        </option>
+                        <option value="personal">Personal use</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+                  </div>
                   <div>
-                    <label for="signup-industry">Industry (optional)</label
-                    ><select id="signup-industry">
-                      <option value="">Choose industry</option>
-                      <option value="real_estate">Real estate</option>
-                      <option value="construction">
-                        Construction &amp; trades
-                      </option>
-                      <option value="woodworking">
-                        Woodworking &amp; manufacturing
-                      </option>
-                      <option value="technology">Technology &amp; AI</option>
-                      <option value="finance">Finance &amp; lending</option>
-                      <option value="professional_services">
-                        Professional services
-                      </option>
-                      <option value="personal">Personal use</option>
+                    <label for="signup-type"
+                      >Which best describes you? (optional)</label
+                    ><select id="signup-type">
+                      <option value="">Choose role</option>
+                      <option value="investor">Investor</option>
+                      <option value="agent">Agent / broker</option>
+                      <option value="developer">Developer / builder</option>
+                      <option value="lender">Lender</option>
+                      <option value="business_owner">Business owner</option>
+                      <option value="individual">Individual</option>
                       <option value="other">Other</option>
                     </select>
                   </div>
-                </div>
-                <div>
-                  <label for="signup-type"
-                    >Which best describes you? (optional)</label
-                  ><select id="signup-type">
-                    <option value="">Choose role</option>
-                    <option value="investor">Investor</option>
-                    <option value="agent">Agent / broker</option>
-                    <option value="developer">Developer / builder</option>
-                    <option value="lender">Lender</option>
-                    <option value="business_owner">Business owner</option>
-                    <option value="individual">Individual</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <label
-                  >Anything else about your goals? (optional)<textarea
-                    id="signup-details"
-                    maxlength="1000"
-                    rows="2"
-                  ></textarea>
-                </label>
-                <p class="input-note">
-                  L91 LLC uses these details to manage your account, provide
-                  support, and understand how you use LandWolf. Your profile is
-                  private to the owner. Contact support.landwolf@gmail.com for
-                  access, correction, deletion, or to withdraw email permission.
-                </p>
-                <label class="signup-consent"
-                  ><input id="signup-marketing" type="checkbox" />Email me
-                  LandWolf product news and offers. I can unsubscribe by
-                  contacting support.</label
+                  <label
+                    >Anything else about your goals? (optional)<textarea
+                      id="signup-details"
+                      maxlength="1000"
+                      rows="2"
+                    ></textarea>
+                  </label>
+                  <p class="input-note">
+                    L91 LLC uses these details to manage your account, provide
+                    support, and understand how you use LandWolf. Your profile
+                    is private to the owner. Contact support.landwolf@gmail.com
+                    for access, correction, deletion, or to withdraw email
+                    permission.
+                  </p>
+                  <label class="signup-consent"
+                    ><input id="signup-marketing" type="checkbox" />Email me
+                    LandWolf product news and offers. I can unsubscribe by
+                    contacting support.</label
+                  >
+                  <p class="input-note">
+                    Optional. Creating an account does not authorize marketing
+                    calls or texts.
+                  </p>
+                </fieldset>
+                <button
+                  id="auth-submit"
+                  class="button primary full"
+                  type="submit"
                 >
-                <p class="input-note">
-                  Optional. Creating an account does not authorize marketing
-                  calls or texts.
+                  <span id="auth-submit-label">Sign in to Property Search</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <p id="auth-message" class="form-message" role="alert"></p>
+              </form>
+              <p class="auth-support">
+                <button type="button" class="text-button" id="forgot-password">
+                  Forgot password?
+                </button>
+                <a href="mailto:support.landwolf@gmail.com">Contact support</a>
+              </p>
+              <div id="property-terms">
+                <p class="muted">
+                  Standard memberships cost $29/month or $299/year. Invited
+                  pilots and owner-granted complimentary accounts have separate
+                  terms. Creating an account alone never starts billing.
                 </p>
-              </fieldset>
-              <button
-                id="auth-submit"
-                class="button primary full"
-                type="submit"
-              >
-                Sign in to LandWolf <span aria-hidden="true">→</span>
-              </button>
-              <p id="auth-message" class="form-message" role="alert"></p>
-            </form>
-            <p class="auth-support">
-              <button type="button" class="text-button" id="forgot-password">
-                Forgot password?
-              </button>
-              Need help accessing your account?
-              <a href="mailto:support.landwolf@gmail.com">Contact support</a>.
-            </p>
-            <div class="membership-note">
-              <span class="membership-note-icon" aria-hidden="true">↗</span>
-              <div>
-                <strong>Research US land before you bid.</strong>
-                <p>
-                  Search all 50 states. Connected government sources provide
-                  land, foreclosure and auction records; coverage varies by
-                  source.
+                <p id="facebook-trial-offer" class="muted" hidden>
+                  Thanks for considering our feedback trial. The survey
+                  requirements and billing protections are explained below.
+                </p>
+                <p class="muted" id="trial-signup-offer" hidden>
+                  Eligible new users can choose up to 90 days of free access
+                  after signup. Saving a payment method with Stripe does not
+                  start a charge. To keep the promotional access, complete
+                  brief, honest feedback check-ins on days 30, 60 and 90. Miss a
+                  check-in? We'll email you at least seven days before any
+                  potential $29/month billing, with the exact start date and a
+                  chance to complete feedback or cancel online. No retroactive
+                  trial charges. Complete all three surveys, and the trial ends
+                  without automatic billing. You can choose a paid plan
+                  separately.
+                  <a href="/trial-terms">Read full trial terms</a>.
                 </p>
               </div>
             </div>

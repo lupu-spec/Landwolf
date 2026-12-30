@@ -65,7 +65,7 @@ const topics: HelpTopic[] = [
       "start getting started first time beginner welcome hello hi romulus remus wolves brothers tour walkthrough help use app",
     views: ["auth"],
     steps: [
-      "Create an account or sign in with your email and password.",
+      "Choose LandWolf Property Search to sign in or create an account. AI Studio requires the L91 owner account.",
       "Open Explore properties for a one-time search, or Hunt to save your criteria.",
       "Open a property to review its evidence, research questions and deal scenario.",
     ],
@@ -73,10 +73,10 @@ const topics: HelpTopic[] = [
     tour: [
       {
         view: "auth",
-        selector: "#register-tab",
-        title: "Choose your account action",
+        selector: "#workspace-options",
+        title: "Choose your workspace",
         detail:
-          "Choose Create account if you are new, or Sign in if you already have an account.",
+          "Choose Property Search to sign in or create an account. Choose AI Studio to sign in as the L91 owner.",
       },
       {
         view: "auth",
