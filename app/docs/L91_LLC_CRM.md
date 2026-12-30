@@ -1,5 +1,7 @@
 # L91 LLC CRM
 
+The owner can also open [Brutal AI Studio](BRUTAL_STUDIO.md) from the CRM. No customer data transfers automatically.
+
 L91 LLC CRM is the private customer workspace for L91 LLC projects. Open the
 **L91 CRM** dock icon after signing in as the configured LandWolf owner. The page
 heading and accessible navigation label use the full **L91 LLC CRM** name.

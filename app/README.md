@@ -1,5 +1,7 @@
 # LandWolf application
 
+[Brutal AI Studio](docs/BRUTAL_STUDIO.md) is an owner-only L91 CRM workspace at `/studio`.
+
 ## Owner-approved factory runs (v0.21.0 candidate)
 
 CRM can send an approved Software request directly to the paired local runner and

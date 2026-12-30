@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <title>Brutal AI Studio · LandWolf</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/studio.css" />
+    <script type="module" src="/assets/studio.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="M9 4v16" />
+      </symbol>
+      <symbol id="i-new" viewBox="0 0 24 24">
+        <path
+          d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 14l.5-3 8.2-8.2a1.9 1.9 0 0 1 2.6 2.6L13 13.5Z"
+        />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="i-models" viewBox="0 0 24 24">
+        <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />
+      </symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24">
+        <path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4 4-4-4 4-4" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M12 20V4m-7 7 7-7 7 7" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 4v16m-8-8h16" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <circle cx="9" cy="7" r="2.5" />
+        <circle cx="15" cy="17" r="2.5" />
+        <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <path d="m4 16 7-7a5.5 5.5 0 1 1 4 4l-2 2h-3v3H7v3H3v-4z" />
+        <circle cx="17" cy="7" r="1" />
+      </symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24">
+        <path
+          d="M21 11.6a8.9 8.9 0 0 1-12.8 8l-5 1.2 1.2-5A9 9 0 1 1 21 11.6Z"
+        />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="9" cy="9" r="1.6" />
+        <path d="m5 20 9-9 7 7" />
+      </symbol>
+      <symbol id="i-video" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="14" height="14" rx="3" />
+        <path d="m16 10 6-4v12l-6-4" />
+      </symbol>
+      <symbol id="i-code" viewBox="0 0 24 24">
+        <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path
+          d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"
+        />
+      </symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24">
+        <path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4" />
+      </symbol>
+      <symbol id="i-go" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M5 5h14v14" />
+      </symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24">
+        <path d="M9 4H4v16h5m0-8h12m-5-5 5 5-5 5" />
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path
+          d="M10 4c1 7 2 8 8 9-6 1-7 2-8 9-1-7-2-8-8-9 6-1 7-2 8-9ZM19 2v6m-3-3h6"
+        />
+      </symbol>
+    </svg>
+    <button id="scrim" aria-label="Close navigation"></button>
+    <aside id="rail" aria-label="Workspace sidebar">
+      <div class="brand">
+        <a href="/" aria-label="LandWolf home"
+          ><img src="/assets/landwolf-logo.webp" alt="LandWolf" /></a
+        ><button id="collapse" aria-label="Hide sidebar" title="Hide sidebar">
+          <svg><use href="#i-panel" /></svg>
+        </button>
+      </div>
+      <nav aria-label="Studio">
+        <button id="new">
+          <svg><use href="#i-new" /></svg>New chat<kbd>⌘ K</kbd>
+        </button>
+        <button id="search">
+          <svg><use href="#i-search" /></svg>Search chats
+        </button>
+        <button id="library">
+          <svg><use href="#i-models" /></svg>Model library
+        </button>
+        <button id="exchange">
+          <svg><use href="#i-swap" /></svg>Handoffs
+        </button>
+      </nav>
+      <div class="recent">
+        <h2>Recent chats</h2>
+        <div id="history"></div>
+      </div>
+      <div class="rail-end">
+        <button id="connect">
+          <svg><use href="#i-key" /></svg
+          ><span id="connection">Connect XField</span><span class="dot"></span>
+        </button>
+        <div class="identity">
+          <a href="/?open=crm" title="Back to L91 CRM"
+            ><span class="avatar">L91</span
+            ><span>L91 CRM<small>Owner workspace</small></span
+            ><svg><use href="#i-go" /></svg></a
+          ><button aria-label="Sign out" id="logout" title="Sign out">
+            <svg><use href="#i-exit" /></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <button id="expand" aria-label="Show sidebar">
+          <svg><use href="#i-panel" /></svg>
+        </button>
+        <button id="picker" aria-label="Choose model">
+          <span id="model-logo"></span><span id="model-name">Kimi K3.1 Pro</span
+          ><svg><use href="#i-chevron" /></svg>
+        </button>
+        <span id="context"></span>
+        <span class="space"></span>
+        <button
+          id="controls"
+          title="Model settings"
+          aria-label="Model settings"
+        >
+          <svg><use href="#i-sliders" /></svg><span>Settings</span>
+        </button>
+        <button id="handoff" aria-label="Hand off to ChatGPT or Codex">
+          <svg><use href="#i-swap" /></svg>Handoff
+        </button>
+      </header>
+      <canvas id="terrain" aria-hidden="true"></canvas>
+      <section id="stage" aria-label="Brutal AI Studio">
+        <div id="messages" role="log" aria-label="Conversation" hidden></div>
+        <div id="welcome">
+          <svg id="wolf" viewBox="0 0 100 88" aria-hidden="true">
+            <defs>
+              <linearGradient id="fur" x2="0" y2="1">
+                <stop stop-color="#ffffff" />
+                <stop offset="1" stop-color="#85bcff" />
+              </linearGradient>
+            </defs>
+            <g id="half" stroke="none" fill="url(#fur)">
+              <path d="M3 1 30 16 44 12 33 22 14 13 18 35 9 44 12 31Z" />
+              <path d="m3 55 21-29 13 5-14 3-7 12 13 8-7 1 15 17-28-20Z" />
+              <path d="m22 39 17 7 5 17-8-12Z" />
+              <path d="m39 30 11-13v39l-4-15Z" opacity=".55" />
+              <path d="m36 56 10 14-4 5 8 7v5l-15-12 4-5Z" />
+              <path d="M43 69h7v8Z" fill="#70aeff" />
+            </g>
+            <use href="#half" transform="translate(100 0) scale(-1 1)" />
+          </svg>
+          <div class="eyebrow">Brutal AI Studio</div>
+          <h1>What are we building?</h1>
+        </div>
+        <div id="composer">
+          <div id="attachments"></div>
+          <textarea
+            id="prompt"
+            rows="2"
+            placeholder="Message Kimi K3.1 Pro…"
+            aria-label="Prompt"
+            maxlength="500000"
+          ></textarea>
+          <div class="toolbar">
+            <input type="file" multiple id="file" hidden />
+            <button
+              id="attach"
+              title="Attach text, code, images or video"
+              aria-label="Attach files"
+            >
+              <svg><use href="#i-plus" /></svg>
+            </button>
+            <span class="separator"></span>
+            <div id="modes" aria-label="Output type" role="group">
+              <button data-mode="chat" aria-pressed="true">
+                <svg><use href="#i-chat" /></svg>Chat
+              </button>
+              <button data-mode="image" aria-pressed="false">
+                <svg><use href="#i-image" /></svg>Image
+              </button>
+              <button data-mode="video" aria-pressed="false">
+                <svg><use href="#i-video" /></svg>Video
+              </button>
+            </div>
+            <span class="space"></span>
+            <button id="send" title="Send message" aria-label="Send message">
+              <svg><use href="#i-arrow" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="starters"></div>
+        <div id="notice" role="status"></div>
+      </section>
+      <footer>
+        <svg><use href="#i-lock" /></svg>Private session<span>·</span>Chats stay
+        in this tab until you leave
+      </footer>
+    </main>
+    <dialog aria-labelledby="dialog-title" id="dialog">
+      <div class="dialog-top">
+        <h2 id="dialog-title"></h2>
+        <button id="close" aria-label="Close">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div id="content"></div>
+      <div id="feedback" role="status"></div>
+    </dialog>
+  </body>
+</html>

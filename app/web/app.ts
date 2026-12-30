@@ -589,6 +589,13 @@ async function enterWorkspace(info: SessionInfo): Promise<void> {
   if (!csrf || csrf !== sessionToken) return;
   sourceFilter.load(sourceChoices);
   isOwner = current.is_owner === true;
+  if (
+    isOwner &&
+    new URLSearchParams(window.location.search).get("open") === "studio"
+  ) {
+    window.location.replace("/studio");
+    return;
+  }
   byId("coverage-nav").hidden = !isOwner;
   byId("crm-nav").hidden = !isOwner;
   byId("finance-nav").hidden = !isOwner;
@@ -623,6 +630,13 @@ async function enterWorkspace(info: SessionInfo): Promise<void> {
   byId("main-nav").hidden = false;
   byId("signout").hidden = false;
   if (current.billing?.enabled) await billing.refresh();
+  if (
+    isOwner &&
+    new URLSearchParams(window.location.search).get("open") === "crm"
+  ) {
+    await navigate("crm");
+    return;
+  }
   await navigate(
     billing.state?.enabled && !billing.state.allowed
       ? billingDestination(billing.state)

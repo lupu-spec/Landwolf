@@ -13,6 +13,12 @@ with ZipFile(wheels[-1]) as wheel:
         raise SystemExit("Wheel contains retired Saved implementation")
     required = {
         "landwolf/main.py",
+        "landwolf/studio.py",
+        "landwolf/studio_models.py",
+        "landwolf/studio_requests.py",
+        "landwolf/static/studio.html",
+        "landwolf/static/assets/studio.js",
+        "landwolf/static/assets/studio.css",
         "landwolf/static/assets/meals/index.html",
         "landwolf/static/assets/meals/style.css",
         "landwolf/static/assets/meals/data.js",
