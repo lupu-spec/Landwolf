@@ -1,5 +1,88 @@
 # LandWolf verification
 
+## v0.26.0 — L91 Brutal AI Studio
+
+[PR #58](https://github.com/lupu-spec/Landwolf/pull/58) adds a CRM owner link,
+protected `/studio`, server-side XField adapter and session-only workspace for chat,
+media queues and user-reviewed ChatGPT and Codex handoffs. See the
+[operating guide](BRUTAL_STUDIO.md). The application schema, billing rules,
+domains and external CRM connector rights are unchanged.
+
+### Local checks
+
+Commands ran from `app/` except where noted. Passed commands exited 0.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check`, `uv sync --frozen --dev`, `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf`, `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed, 30 |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed, 13 |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed, 798 |
+| `.venv/bin/python scripts/check_postgres.py` | Passed against disposable PostgreSQL 18 |
+| `.venv/bin/python scripts/check_restore.py` | Passed in GitHub Actions only, using its disposable service |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py` | Passed, 3 in Playwright Python v1.62.0-noble |
+| `.venv/bin/pytest -q -m browser` | Failed locally, exit 1. 173 passed and two baseline Git reads failed due to container repository ownership. See rerun and hosted full run below |
+| `.venv/bin/pytest -q -m browser tests/test_header_css_browser.py` | Passed, both Chromium and WebKit with Git trust scoped to the checkout in the test container |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | Passed |
+| `git diff --check`, `git status --short` in repository root | Passed, clean |
+| `uv venv .venv --python 3.12`, `uv pip install --python .venv/bin/python -r requirements.txt`, `PYTHONPATH=. .venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` | Passed using a separate disposable SQLite database, eight automated sources ready |
+
+The first local `.venv/bin/playwright install --with-deps chromium webkit` failed
+with exit 1 because system package installation required root. Browser-only
+installation succeeded but WebKit needed additional libraries. Using the matching
+official Playwright container resolved this. The first type check found a name
+collision with the property location helper. The first CRM return test exposed
+fragment cleanup on startup. Both were fixed before the release candidate.
+
+### Scope of validation
+
+Tests used isolated owner and customer accounts. Provider tests used an HTTPX
+mock transport and browser fixtures for discovery, streaming, queue paths, job
+polling, cancellation, attachment and model validation, access denial, key
+isolation and redacted errors. Public model pages, the API docs and the
+unauthenticated 401 from XField were checked. No live XField key was available to
+the test environment. Paid requests, generated media, the owner's actual model
+entitlements and an authenticated production owner session were not exercised.
+No CRM data was sent to a provider. Handoffs use explicit clipboard and file
+transfer. Browser state is discarded when the user leaves.
+
+### Hosted checks and deployment
+
+[Application CI](https://github.com/lupu-spec/Landwolf/actions/runs/52660479360)
+passed on candidate `310c4e140bf5fa02071a3ca879c25e8443339864`, including the
+complete 175-test browser suite in a single run, separate header comparisons,
+798 backend tests, packaging, security and a disposable 49-table dump and restore.
+[Factory](https://github.com/lupu-spec/Landwolf/actions/runs/52660479391) and
+[legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52660479363) passed.
+Candidate and both deployed commits share the complete Git tree
+`ec024fbbb3b91b3db996051f27745693bde4f636`.
+
+| Environment | Commit | Render deployment | Observed live UTC |
+| --- | --- | --- | --- |
+| Staging | `940fa22815f7a87258e7b8a8e8120a20abab578d` | `dep-dcq71t3l550s73apcve0` | 2026-12-30 02:49:19 |
+| Production | `fda80baad42ae1db2c46a0a5fd2d2f5219988003` | `dep-dcq72ro473hc73a3ea8g` | 2026-12-30 02:51:30 |
+
+A temporary read-only HTTPS and Playwright check ran from the application folder
+with `.venv/bin/python ../../research/hosted-studio.py ENVIRONMENT COMMIT` using
+the values above and lower-case environment names. Both passed with exit 0.
+Verified /api/version, /api/health and /api/session, billing mode, owner-only
+entry redirect, private response headers, anonymous 401 on all three Studio APIs
+and the CRM, 390 px and 1440 px sign-in, www redirect on production and SHA-256
+matches for app.js, studio.js, studio.css and the WebP logo. No application error
+or fatal entries were returned in either Render deployment window.
+
+The first staging comparison exited 1 because the local app.js had different
+minified variable names. Repeating `npm ci --no-fund` and `npm run build` with
+exactly the existing Dockerfile frontend inputs (which omit tsconfig.json)
+reproduced the deployed app.js byte for byte. No source changes or weakened
+checks were needed.
+
 ## v0.24.0 — accessibility improvements deployed and verified
 
 - Candidate: `99aa3d68a74dd4370ce398478c1c34dd7962d938`; [PR #54](https://github.com/lupu-spec/Landwolf/pull/54).

@@ -1,5 +1,18 @@
 # LandWolf release log
 
+## v0.26.0 — L91 Brutal AI Studio
+
+[PR #58](https://github.com/lupu-spec/Landwolf/pull/58) added the owner-only
+[Studio](https://landwolf.ai/studio), XField model discovery and chat, image
+and video requests, plus reviewed handoffs for Codex and ChatGPT. No new domain
+or changes to customer permissions, infrastructure, billing or schema.
+
+- Staging `940fa22815f7a87258e7b8a8e8120a20abab578d` went live at 2026-12-30 02:49:19 UTC in Render deployment `dep-dcq71t3l550s73apcve0`.
+- Production `fda80baad42ae1db2c46a0a5fd2d2f5219988003` went live at 2026-12-30 02:51:30 UTC in Render deployment `dep-dcq72ro473hc73a3ea8g`.
+- Both passed exact version and health, signed-out browser, private route
+  denial and frontend asset checks. Paid inference was not run. See the
+  [guide](app/docs/BRUTAL_STUDIO.md) and [verification](app/docs/VERIFICATION.md).
+
 ## v0.25.0 — Public meal planner
 
 [PR 57](https://github.com/lupu-spec/Landwolf/pull/57) added [meal planning](https://landwolf.ai/meals), 44 illustrated recipes, printable cards and a shopping list. Browser storage keeps selections on the device. No database or access changes to existing routes.
@@ -1007,8 +1020,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.25.0 | `ca43b9e3fa7e33e77fcb79b8c7fbbd26a65f7ad8` | 2026-12-29 23:17:11 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.25.0 | `7ba73face9136b4ce95d09bacc4a139e2db2b019` | 2026-12-29 22:46:48 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.26.0 | `fda80baad42ae1db2c46a0a5fd2d2f5219988003` | 2026-12-30 02:51:30 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.26.0 | `940fa22815f7a87258e7b8a8e8120a20abab578d` | 2026-12-30 02:49:19 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
