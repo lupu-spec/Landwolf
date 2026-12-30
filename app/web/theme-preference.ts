@@ -26,6 +26,7 @@ export function applyAppearance(preference: Appearance): void {
     preference,
     matchMedia("(prefers-color-scheme: dark)").matches,
   );
+  document.documentElement.dataset.appearance = preference;
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   document

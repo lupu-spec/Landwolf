@@ -6,7 +6,7 @@ Use **Appearance** in the header on any screen:
 - **Light** uses silver surfaces, pale inset fields and dark readable text.
 - **Dark** uses graphite surfaces, dark inset fields and light readable text.
 
-The same mode applies to sign-in, Explore forms/results/map controls, property
+The same mode applies to Explore forms/results/map controls, property
 details and scenarios, Research, Hunt, Sources, Feedback, Membership, CRM,
 owner finances, account dialogs and Romulus & Remus. Cards use rounded outlines,
 subtle silver highlights and opaque readable inputs. Warning and source-health
@@ -21,6 +21,24 @@ loads before the main application to avoid a light flash when Dark is saved.
 The supplied logo, property photos and geographic map tiles retain their original
 colors. No photo is darkened or recolored as evidence. Printed research packets
 use a light background. Mobile keyboard Done controls and dock behavior remain.
+
+## Sign-in and Studio
+
+The signed-out page uses the same dark landscape as AI Studio, the original
+LandWolf logo centered in white, and the existing compass and model library
+icons. The sign-in panel uses the Studio finish in Auto and Dark. Light gives
+the form a silver finish. Switching appearance or signing in preserves the
+saved preference. The rest of the property application still follows the
+device in Auto.
+
+Keep the login focused on choosing a destination and signing in. Use
+LandWolf artwork, product controls and direct instructions. Avoid stock
+illustrations, generic AI symbols, provider branding and marketing slogans.
+Keep membership terms with Property Search and explain who can open Studio.
+
+`web/assets/landing.css` styles the signed-out page and its header. The
+authenticated header, keyboard behavior and dock remain in the shared
+stylesheets. `web/studio-terrain.ts` draws the landscape for both screens.
 
 ## Editing and verification
 

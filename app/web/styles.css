@@ -344,90 +344,8 @@ svg {
   border-radius: 4px;
   white-space: nowrap;
 }
-.auth-layout {
-  max-width: 1480px;
-  margin: 38px auto 54px;
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  min-height: 670px;
-  padding: 0 36px;
-  gap: 0;
-}
-.auth-story {
-  position: relative;
-  border-radius: 12px 0 0 12px;
-  background: var(--navy) url("/assets/landscape.webp") center/cover;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-}
-.story-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, #071f34ec 0%, #082d49b5 60%, #082d4955);
-}
-.story-copy {
-  position: relative;
-  padding: 64px 54px;
-  color: #fff;
-}
-.story-copy h1 {
-  font-size: clamp(2.5rem, 3.7vw, 3.9rem);
-  line-height: 1.09;
-  letter-spacing: -0.055em;
-  margin: 24px 0;
-}
-.story-copy em {
-  font-style: normal;
-  color: #c6dfeb;
-}
-.story-heading-line,
-.auth-heading-line {
-  display: block;
-}
-.story-copy > p:not(.eyebrow) {
-  font-size: 1.06rem;
-  color: #e1eaf0;
-  max-width: 410px;
-}
-.story-features {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 36px;
-  font-size: 0.87rem;
-  color: #e3edf4;
-}
-.story-features span:before {
-  content: "✓";
-  margin-right: 12px;
-  color: #adcfdc;
-}
-.photo-credit {
-  position: absolute;
-  bottom: 20px;
-  left: 54px;
-  color: #d7e0e6;
-  font-size: 0.7rem;
-}
-.auth-panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 0 12px 12px 0;
-  display: flex;
-  align-items: center;
-  padding: 48px 12%;
-}
 .auth-content {
   width: 100%;
-}
-.auth-content h2 {
-  line-height: 1.22;
-  margin-bottom: 14px;
-  font-size: 2.1rem;
-}
-.auth-content > .muted {
-  font-size: 0.93rem;
 }
 .segmented {
   display: inline-flex;
@@ -450,14 +368,6 @@ svg {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 4px #17394e13;
-}
-.auth-tabs {
-  display: flex;
-  margin: 25px 0;
-}
-.auth-tabs button {
-  flex: 1;
-  font-size: 0.88rem;
 }
 .auth-content label {
   display: block;
@@ -495,36 +405,6 @@ input::placeholder {
 }
 .form-message:empty {
   display: none;
-}
-.auth-support {
-  font-size: 0.76rem;
-  color: var(--muted);
-  margin-top: 19px;
-}
-.membership-note {
-  display: flex;
-  gap: 13px;
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.membership-note-icon {
-  background: var(--soft);
-  border-radius: 6px;
-  flex-shrink: 0;
-  width: 35px;
-  height: 35px;
-  display: grid;
-  place-items: center;
-  color: var(--blue);
-}
-.membership-note strong {
-  font-size: 0.83rem;
-}
-.membership-note p {
-  font-size: 0.77rem;
-  color: var(--muted);
-  margin-top: 6px;
 }
 .workspace {
   max-width: 1680px;
@@ -1499,15 +1379,6 @@ input::placeholder {
   .results-layout[data-view="list"] .property-list {
     grid-template-columns: repeat(3, 1fr);
   }
-  .auth-panel {
-    padding: 38px 9%;
-  }
-  .story-copy {
-    padding: 42px 34px;
-  }
-  .photo-credit {
-    left: 34px;
-  }
   .analysis-grid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -1596,46 +1467,6 @@ input::placeholder {
   .coverage-strip button {
     white-space: nowrap;
   }
-  .auth-layout {
-    margin: 24px auto;
-    padding: 0 20px;
-    grid-template-columns: 1fr;
-    max-width: 620px;
-  }
-  .auth-story {
-    border-radius: 10px 10px 0 0;
-    min-height: 290px;
-  }
-  .story-copy {
-    padding: 35px;
-  }
-  .story-copy h1 {
-    font-size: 2.4rem;
-    margin: 12px 0;
-  }
-  .story-heading-line,
-  .auth-heading-line {
-    display: inline;
-  }
-  .story-copy > p:not(.eyebrow) {
-    font-size: 0.93rem;
-  }
-  .story-features {
-    display: none;
-  }
-  .photo-credit {
-    left: auto;
-    right: 16px;
-    bottom: 12px;
-    font-size: 0.6rem;
-  }
-  .auth-panel {
-    border-radius: 0 0 10px 10px;
-    padding: 35px;
-  }
-  .auth-content h2 {
-    font-size: 1.7rem;
-  }
   .site-footer {
     flex-direction: column;
     gap: 10px;
@@ -1712,21 +1543,6 @@ input::placeholder {
   .view-tabs button {
     padding: 7px 11px;
     font-size: 0.74rem;
-  }
-  .auth-panel {
-    padding: 28px 23px;
-  }
-  .story-copy {
-    padding: 32px 23px;
-  }
-  .story-copy h1 {
-    font-size: 2.15rem;
-  }
-  .story-copy .eyebrow {
-    font-size: 0.63rem;
-  }
-  .story-copy > p:not(.eyebrow) {
-    font-size: 0.85rem;
   }
   .analysis-actions {
     flex-direction: column;
