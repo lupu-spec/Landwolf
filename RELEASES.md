@@ -1,5 +1,20 @@
 # LandWolf release log
 
+## v0.27.0 — LandWolf workspace sign-in
+
+[PR #60](https://github.com/lupu-spec/Landwolf/pull/60) adds a workspace
+choice to [LandWolf sign-in](https://landwolf.ai/). The original wordmark,
+blue terrain and dark form match the AI Studio home. Property Search is the
+default and supports registration. Choosing AI Studio or following the
+[Studio link](https://landwolf.ai/studio) uses the same login and existing L91
+owner checks. Customers can continue to Property Search or sign out if they
+choose Studio. No changes to account permissions, billing or data storage.
+
+- Staging `6b5260b1c4c97041f2dfab132aa8a4f4b5d319d5` went live at 2026-12-30 11:32:04 UTC in Render deployment `dep-dcqemlpksfps738uqlg0`.
+- Production `47f915bbd958065cf83c837d4bb73842c5e30469` went live at 2026-12-30 11:33:53 UTC in Render deployment `dep-dcqenqijnfac73f9netg`.
+
+See [browser, package and deployment checks](app/docs/VERIFICATION.md).
+
 ## v0.26.1 — LandWolf AI Studio branding
 
 [PR #59](https://github.com/lupu-spec/Landwolf/pull/59) replaces the generic
@@ -1032,8 +1047,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.26.1 | `e911f23eb099dd438a98ed1d2fee1e421a1f248f` | 2026-12-30 04:33:47 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.26.1 | `7b6ad957a93964f965b4d65ac0ffc562bb32e28d` | 2026-12-30 04:32:17 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.27.0 | `47f915bbd958065cf83c837d4bb73842c5e30469` | 2026-12-30 11:33:53 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.27.0 | `6b5260b1c4c97041f2dfab132aa8a4f4b5d319d5` | 2026-12-30 11:32:04 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
