@@ -736,7 +736,18 @@ export function setupCRM(api: Api) {
     clear();
     active = true;
     const stamp = sequence;
-    panel.append(statistics, lupuspecQueue, controls, status, list, detail);
+    const studio = node("a", "Open Brutal AI Studio");
+    studio.href = "/studio";
+    studio.className = "button";
+    panel.append(
+      studio,
+      statistics,
+      lupuspecQueue,
+      controls,
+      status,
+      list,
+      detail,
+    );
     status.textContent = "Loading CRM…";
     try {
       catalog = await api<Catalog>("/api/admin/crm/projects");

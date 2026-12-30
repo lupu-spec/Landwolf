@@ -37,6 +37,7 @@ from landwolf import (
     public_pages,
     recovery,
     research_workspace,
+    studio,
     trials,
 )
 from landwolf.analysis import analyze
@@ -79,6 +80,10 @@ class BodyLimit:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["method"] in {"GET", "HEAD"}:
+            await self.app(scope, receive, send)
+            return
+        # The studio authenticates before reading its separately bounded multimedia body.
+        if scope["method"] == "POST" and scope["path"] == studio.PREFIX + "/run":
             await self.app(scope, receive, send)
             return
         body = bytearray()
@@ -190,7 +195,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
             }
         )
-        if request.url.path.startswith("/api/"):
+        if request.url.path == "/studio":
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; "
+                "img-src 'self' data: https:; media-src https: blob:; "
+                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            )
+        elif request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         elif request.url.path in {"/", "/lupuspec"} or request.url.path.startswith("/assets/"):
             # Stable asset names must revalidate after a deployment.
@@ -867,6 +881,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return analyze(spec)
 
     crm.register(app, settings, factory)
+    studio.register(app, settings, factory)
     lupuspec.register(app, settings, factory)
     customer_portal.register(app, settings, factory)
     factory_bridge.register(app, settings, factory)
