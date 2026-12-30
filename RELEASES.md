@@ -1,5 +1,17 @@
 # LandWolf release log
 
+## v0.26.1 — LandWolf AI Studio branding
+
+[PR #59](https://github.com/lupu-spec/Landwolf/pull/59) replaces the generic
+illustration on the [Studio home](https://landwolf.ai/studio) with the original
+LandWolf logo. The page title, accessible name and L91 CRM link now say LandWolf
+AI Studio. The API connection, model routes, permissions and billing are unchanged.
+
+- Staging `7b6ad957a93964f965b4d65ac0ffc562bb32e28d` went live at 2026-12-30 04:32:17 UTC in Render deployment `dep-dcq8hu88v5cc738chseg`.
+- Production `e911f23eb099dd438a98ed1d2fee1e421a1f248f` went live at 2026-12-30 04:33:47 UTC in Render deployment `dep-dcq8irrl550s73ausgg0`.
+
+See [browser, package and deployment checks](app/docs/VERIFICATION.md).
+
 ## v0.26.0 — L91 Brutal AI Studio
 
 [PR #58](https://github.com/lupu-spec/Landwolf/pull/58) added the owner-only
@@ -1020,8 +1032,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.26.0 | `fda80baad42ae1db2c46a0a5fd2d2f5219988003` | 2026-12-30 02:51:30 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.26.0 | `940fa22815f7a87258e7b8a8e8120a20abab578d` | 2026-12-30 02:49:19 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.26.1 | `e911f23eb099dd438a98ed1d2fee1e421a1f248f` | 2026-12-30 04:33:47 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.26.1 | `7b6ad957a93964f965b4d65ac0ffc562bb32e28d` | 2026-12-30 04:32:17 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 

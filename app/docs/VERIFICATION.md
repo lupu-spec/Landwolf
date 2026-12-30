@@ -1,5 +1,71 @@
 # LandWolf verification
 
+## v0.26.1 — LandWolf AI Studio branding
+
+[PR #59](https://github.com/lupu-spec/Landwolf/pull/59) updates
+`web/studio.html`, `web/studio.css`, `web/studio.ts`, `web/crm.ts`, the user
+guides, version metadata and `tests/test_studio_browser.py`. The original
+`landwolf-logo.webp` is unchanged. The 390 px WebKit and 1440 px Chromium
+journeys check the logo asset, aspect ratio, new title and accessible name,
+absence of the previous provider label, owner login and the CRM return link.
+The streaming and handoff test uses fixtures. No paid inference was run.
+
+- Staging `7b6ad957a93964f965b4d65ac0ffc562bb32e28d` went live at 2026-12-30 04:32:17 UTC in Render deployment `dep-dcq8hu88v5cc738chseg`.
+- Production `e911f23eb099dd438a98ed1d2fee1e421a1f248f` went live at 2026-12-30 04:33:47 UTC in Render deployment `dep-dcq8irrl550s73ausgg0`.
+
+Both deployments have the same Git tree as candidate
+`21510d65cd1a4c8e773dd5ca2607c6d51696982a`.
+[Application CI](https://github.com/lupu-spec/Landwolf/actions/runs/52674399304)
+passed the full checks including PostgreSQL integration, 49-table dump and
+restore, browser journeys and independent header comparisons.
+[Legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52674399268) and
+[factory](https://github.com/lupu-spec/Landwolf/actions/runs/52674399369) also passed.
+
+Commands below ran from app/ unless noted. Passed means exit 0. Local browser
+checks used the Playwright Python v1.62.0-noble image. The database was a
+disposable PostgreSQL 18 container. Git checks ran from the repository root.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check` | Passed |
+| `uv sync --frozen --dev` | Passed |
+| `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts` | Passed |
+| `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts` | Passed |
+| `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed |
+| `.venv/bin/python scripts/check_postgres.py` | Passed |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py` | Passed |
+| `.venv/bin/pytest -q -m browser` | Passed |
+| `.venv/bin/python -m build` | Passed |
+| `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf` | Passed |
+| `.venv/bin/pip-audit --local --skip-editable` | Passed |
+| `npm audit --audit-level=moderate` | Passed |
+| `npm run secrets` | Passed |
+| `git diff --check` | Passed |
+| `git status --short` | Passed |
+| `.venv/bin/python scripts/check_restore.py` in GitHub Actions | Passed |
+| `PYTHONPATH=. .venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `npm ci --no-fund` and `npm run build` with the Dockerfile frontend inputs | Passed |
+| `.venv/bin/python ../../research/branding/hosted-studio.py staging 7b6ad957a93964f965b4d65ac0ffc562bb32e28d` | Passed |
+| `.venv/bin/python ../../research/branding/hosted-studio.py production e911f23eb099dd438a98ed1d2fee1e421a1f248f` | Passed |
+
+The first production probe exited 1 while the old v0.26.0 instance still answered.
+The unchanged check passed once traffic reached v0.26.1.
+The temporary HTTPS checks compared version, health, session, billing mode,
+studio and CRM access denials, security headers and SHA-256 digests of the
+studio assets, CRM bundle and logo. Hosted browser checks used the signed-out
+route on desktop and phone. The authenticated welcome screen was verified with
+isolated test accounts, without using the owner's production credentials.
+
 ## v0.26.0 — L91 Brutal AI Studio
 
 [PR #58](https://github.com/lupu-spec/Landwolf/pull/58) adds a CRM owner link,
