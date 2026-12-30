@@ -187,14 +187,11 @@ kbd {
   overflow: auto;
   padding-top: 24px;
 }
-.recent h2,
-.eyebrow {
+.recent h2 {
   font: 600 11px/1.5 system-ui;
   text-transform: uppercase;
   letter-spacing: 1.3px;
   color: #98a2b3;
-}
-.recent h2 {
   margin: 0 12px 13px;
 }
 #history p {
@@ -394,17 +391,14 @@ header {
 #welcome {
   text-align: center;
 }
-#wolf {
+.studio-logo {
   display: block;
-  margin: 0 auto 15px;
-  width: 76px;
-  height: 67px;
-  filter: drop-shadow(0 0 25px #386de577);
-}
-.eyebrow {
-  letter-spacing: 2.8px;
-  color: #9ebfed;
-  font-size: 11px;
+  margin: 0 auto 24px;
+  width: min(292px, 65vw);
+  height: auto;
+  object-fit: contain;
+  filter: invert(1) contrast(1.12);
+  mix-blend-mode: screen;
 }
 h1 {
   font-size: clamp(32px, 3.25vw, 49px);
@@ -798,9 +792,9 @@ dialog::backdrop {
   .brand img {
     width: 145px;
   }
-  #wolf {
-    width: 63px;
-    height: 56px;
+  .studio-logo {
+    width: min(228px, 64vw);
+    margin-bottom: 20px;
   }
   #terrain {
     opacity: 0.8;
@@ -837,9 +831,6 @@ dialog::backdrop {
   h1 {
     font-size: clamp(25px, 7.65vw, 36px);
     margin: 11px 0 27px;
-  }
-  .eyebrow {
-    font-size: 10px;
   }
   .toolbar {
     gap: 6px;
@@ -890,8 +881,9 @@ dialog::backdrop {
   }
 }
 @media (max-height: 670px) {
-  #wolf {
-    display: none;
+  .studio-logo {
+    width: 168px;
+    margin-bottom: 10px;
   }
   #stage {
     padding-bottom: 0;

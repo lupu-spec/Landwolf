@@ -249,7 +249,7 @@ function showLibrary(tab: Kind = current.model.kind) {
         : "Available on this key. Media access may require a card payment.",
     ),
     button(
-      catalog.source === "offline" ? "Connect XField" : "Refresh models",
+      catalog.source === "offline" ? "Connect API" : "Refresh models",
       () => (catalog.source === "offline" ? connect() : loadModels(key)),
       "subtle",
     ),
@@ -269,7 +269,7 @@ async function loadModels(next: string) {
     catalog = result;
     key = result.source === "tab" ? next : "";
     byId("connection").textContent =
-      result.source === "offline" ? "Connect XField" : "XField connected";
+      result.source === "offline" ? "Connect API" : "API connected";
     byId("connect").classList.toggle("online", result.source !== "offline");
     if (!current) newChat();
     else
@@ -294,7 +294,7 @@ function connect() {
     el(
       "p",
       "",
-      "Only the L91 CRM owner can use this workspace. Sending a prompt shares its chat context and attachments with Brutal AI and can use prepaid credits.",
+      "Only the L91 CRM owner can use this workspace. Sending a prompt shares its chat context and attachments with XField and can use prepaid credits.",
     ),
   );
   if (catalog?.source === "server") {
