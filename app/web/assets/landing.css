@@ -1,0 +1,382 @@
+/* The signed-out screen shares Studio's backdrop, terrain and wordmark.
+   Keep the application dock and workspace palettes intact after login. */
+body:has(#auth-view:not([hidden])) {
+  isolation: isolate;
+  min-height: 100svh;
+  background:
+    radial-gradient(
+      ellipse 75% 46% at 50% 56%,
+      #111d33,
+      #0b111d 60%,
+      transparent
+    ),
+    #090c12;
+  background-attachment: fixed;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+#studio-landscape {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent 18%, #000 35%, #000 82%, transparent);
+}
+.site-header:has(#main-nav[hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  padding: 15px clamp(16px, 2vw, 30px) 0;
+  gap: clamp(10px, 3vh, 40px) 0;
+  border: none;
+  box-shadow: none;
+  background: #090c12;
+  color-scheme: dark;
+  --ink: #f2f5fb;
+  --muted: #c6cdd9;
+  --surface: #121720;
+  --tile: #0e1119;
+  --glint: transparent;
+  --control-line: #394456;
+  --focus: #83b6ff;
+}
+.site-header:has(#main-nav[hidden]) .brand {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+}
+.site-header:has(#main-nav[hidden]) .brand img {
+  width: min(254px, 62vw);
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  filter: invert(1) contrast(1.12);
+  mix-blend-mode: screen;
+}
+.site-header:has(#main-nav[hidden]) .account-tools {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.site-header:has(#main-nav[hidden]) .theme-control {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.navigation-dock:has(#main-nav[hidden]) {
+  grid-area: 1 / 1;
+  justify-self: start;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.dock-track:has(#main-nav[hidden]) {
+  padding: 0;
+  width: auto;
+}
+.dock-track:has(#main-nav[hidden]) .wolf-chat-trigger {
+  flex: auto;
+  flex-direction: row;
+  align-items: center;
+  min-height: 46px;
+  width: auto;
+  padding: 2px 6px;
+}
+.dock-track:has(#main-nav[hidden]) .dock-tile {
+  background: none;
+  border: none;
+  box-shadow: none;
+  transform: none;
+}
+.dock-track:has(#main-nav[hidden]) .dock-label {
+  font-size: 0.875rem;
+}
+#auth-view {
+  max-width: 510px;
+  width: calc(100% - 32px);
+  margin: 18px auto 0;
+  padding-bottom: max(85px, 100svh - 690px);
+  overflow-wrap: anywhere;
+  color: #f2f5fb;
+  --focus: #83b6ff;
+}
+#workspace-choice {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 550;
+  letter-spacing: -0.046em;
+  line-height: 1.18;
+  text-align: center;
+  text-wrap: balance;
+  margin-bottom: 26px;
+}
+#workspace-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  margin: 0 0 16px;
+  border: 0;
+  padding: 0;
+  gap: 12px;
+}
+.workspace-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 10px;
+  padding: 15px 6px;
+  border: 1px solid #43506a;
+  border-radius: 14px;
+  color: #c6d1e3;
+  background: #101725;
+  font-size: 1rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.workspace-option input {
+  position: absolute;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.workspace-option:has(:checked) {
+  background: #233b5c;
+  border-color: #75abff;
+  color: #f2f7ff;
+  box-shadow: inset 0 0 0 1px #75abff33;
+}
+.workspace-option svg {
+  color: #a6caff;
+}
+.workspace-option .studio-lock {
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+}
+#workspace-options:enabled .workspace-option:hover {
+  border-color: #accdff;
+}
+.workspace-option:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+#workspace-options:disabled label {
+  cursor: default;
+}
+#auth-view .auth-panel {
+  border-radius: 23px;
+  padding: 24px 30px 18px;
+  color-scheme: dark;
+  background: linear-gradient(145deg, #1c2331fa, #151c29fa);
+  color: #f1f2f6;
+  border: 1px solid #43506a;
+  box-shadow:
+    0 16px 65px #02071470,
+    0 0 38px #216aff0b,
+    inset 0 1px #ffffff06;
+  --ink: #f1f2f6;
+  --control: #0e131d;
+  --control-line: #637492;
+  --muted: #b4bfd1;
+  --placeholder: #9ba9c0;
+  --blue: #a6caff;
+  --danger: #ffb0bc;
+  --line: #414d61;
+  --surface: #111826;
+}
+:root[data-appearance="light"] #auth-view .auth-panel {
+  color-scheme: light;
+  background: linear-gradient(145deg, #fff, #e4e9f2);
+  color: #20232b;
+  --ink: #20232b;
+  --control: #fff;
+  --control-line: #717b8e;
+  --muted: #4c5464;
+  --placeholder: #555e70;
+  --blue: #204e97;
+  --danger: #a32738;
+  --line: #a3aec0;
+  --surface: #fff;
+  --focus: #2357a8;
+}
+#auth-tabs,
+.auth-support {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+#auth-tabs {
+  border-bottom: 1px solid var(--line);
+  margin-top: -8px;
+}
+#auth-tabs button {
+  padding: 0 0 2px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+#auth-tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--blue);
+}
+#auth-tabs button:hover,
+.auth-support button:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+#auth-form > label {
+  font-size: 0.9rem;
+  margin: 18px 0 8px;
+  font-weight: 500;
+}
+#auth-form > input {
+  border-radius: 10px;
+  height: 46px;
+}
+#auth-submit,
+#studio-denied a {
+  background: #2365da;
+  border: 1px solid #518dfa;
+  padding: 13px 18px;
+  border-radius: 11px;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  min-height: 48px;
+  margin-top: 22px;
+  color: white;
+}
+#auth-submit:hover,
+#studio-denied a:hover {
+  background: #2158bc;
+}
+.auth-support {
+  margin-top: 10px;
+  font-size: 0.86rem;
+}
+.auth-support button,
+.auth-support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0;
+}
+.auth-support a:hover {
+  text-decoration: underline;
+}
+#property-terms {
+  font-size: 0.8rem;
+  margin: 18px auto 0;
+}
+#auth-view > #property-terms {
+  text-align: center;
+  max-width: 475px;
+  --muted: #b8c3d6;
+  --blue: #abcfff;
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 1px 4px #060910;
+}
+#auth-view > #property-terms::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6px -8px;
+  background: #090e19d9;
+  filter: blur(12px);
+}
+#property-terms p + p {
+  margin-top: 12px;
+}
+body:has(#auth-view:not([hidden])) .site-footer {
+  background: #090c12;
+  border-color: #202937;
+  color: #aeb9cc;
+  --blue: #abcfff;
+}
+body:has(#auth-view:not([hidden])) > .wolf-assistant .wolf-launcher {
+  background: #101725;
+  border-color: #43506a;
+  padding: 5px 8px;
+}
+body:has(#auth-view:not([hidden]))
+  > .wolf-assistant
+  .wolf-launcher
+  > span:last-child {
+  display: none;
+}
+@media (min-width: 640px) {
+  body:has(#auth-view:not([hidden])) .site-footer {
+    padding-right: 116px;
+  }
+}
+@media (max-width: 560px) {
+  .site-header:has(#main-nav[hidden]) {
+    padding-top: 8px;
+    gap: 8px;
+  }
+  #auth-view {
+    margin-top: 14px;
+  }
+  #workspace-choice {
+    margin-bottom: 20px;
+  }
+  #workspace-options {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .workspace-option {
+    font-size: 0.86rem;
+    gap: 6px;
+  }
+  #auth-view .auth-panel {
+    padding: 20px 18px 10px;
+  }
+  .auth-support,
+  .auth-support button {
+    font-size: 0.8rem;
+  }
+  #studio-landscape {
+    opacity: 0.8;
+  }
+}
+@media (max-width: 365px) {
+  #workspace-choice {
+    font-size: 1.5rem;
+  }
+  .workspace-option {
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+  .workspace-option svg:not(.studio-lock) {
+    width: 16px;
+  }
+  #auth-submit {
+    padding-inline: 8px;
+    font-size: 0.86rem;
+  }
+}
+@media (forced-colors: active) {
+  .workspace-option:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+  .workspace-option:has(:focus-visible) {
+    outline: 4px double Highlight;
+  }
+}

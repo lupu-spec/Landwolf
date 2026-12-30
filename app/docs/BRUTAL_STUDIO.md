@@ -1,6 +1,11 @@
 # LandWolf AI Studio for L91
 
-Open **L91 CRM → Open LandWolf AI Studio** or visit [/studio](https://landwolf.ai/studio).
+Choose **LandWolf AI Studio** at [LandWolf](https://landwolf.ai/) and sign in
+with the L91 owner account. You can also use **L91 CRM → Open LandWolf AI
+Studio** or visit [/studio](https://landwolf.ai/studio) to preselect Studio.
+**LandWolf Property Search** is the default for visitors and new registrations.
+If your account lacks Studio access, continue to Property Search or sign out
+and use the owner account.
 The application returns the signed-in LandWolf owner to the studio after login.
 The server checks the same immutable owner ID as the CRM on the page and every
 API request. A customer, subscriber or project connector cannot use it. A service

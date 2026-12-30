@@ -313,18 +313,6 @@ summary:focus-visible {
 .site-footer a {
   color: var(--blue);
 }
-.auth-story {
-  background-color: #26272d;
-  box-shadow: var(--shadow);
-  border-radius: 24px;
-}
-.story-shade {
-  background: linear-gradient(125deg, #111216ed, #22242ab8 62%, #65666c55);
-  border-radius: inherit;
-}
-.story-copy em {
-  color: #e1e2e7;
-}
 .detail-topbar {
   color: var(--ink);
   background: var(--surface);

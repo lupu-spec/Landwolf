@@ -1,6 +1,7 @@
 import { setupFocusVisibility } from "./focus-visibility";
 import { setupSourceFilter, type SourceOption } from "./source-filter";
 import { sourceLink } from "./source-links";
+import { setupLanding } from "./landing";
 import { setupAppearance } from "./theme";
 import { setupCoverage, type CoverageReport } from "./coverage";
 import type { Source } from "./source-list";
@@ -192,7 +193,7 @@ const finance = setupFinance(
 const facebookTrial =
   new URLSearchParams(window.location.search).get("trial") ===
   "facebook-90-day-feedback";
-let registerMode = false;
+const landing = setupLanding(facebookTrial);
 let page = 1;
 let requestSequence = 0;
 let detailSequence = 0;
@@ -355,6 +356,7 @@ function clearSession(): void {
   byId("crm-nav").hidden = true;
   byId("finance-nav").hidden = true;
   byId<HTMLFormElement>("auth-form").reset();
+  landing.reset();
   billing.clear();
   currentView = "explore";
   scenarioDrafts.clear();
@@ -508,30 +510,10 @@ function photo(
   return img;
 }
 
-function setAuthMode(register: boolean): void {
-  registerMode = register;
-  byId<HTMLFieldSetElement>("registration-profile").hidden = !register;
-  byId<HTMLFieldSetElement>("registration-profile").disabled = !register;
-  byId("login-tab").setAttribute("aria-pressed", String(!register));
-  byId("register-tab").setAttribute("aria-pressed", String(register));
-  byId("auth-submit").textContent = register
-    ? "Create your account →"
-    : "Sign in to LandWolf →";
-  byId<HTMLInputElement>("password").autocomplete = register
-    ? "new-password"
-    : "current-password";
-  byId("auth-message").textContent = "";
-}
-byId("login-tab").addEventListener("click", () => setAuthMode(false));
-byId("register-tab").addEventListener("click", () => setAuthMode(true));
-if (facebookTrial) {
-  byId("facebook-trial-offer").hidden = false;
-  setAuthMode(true);
-}
 byId<HTMLFormElement>("auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = byId<HTMLButtonElement>("auth-submit");
-  button.disabled = true;
+  const registerMode = landing.registering;
+  landing.setBusy(true);
   byId("auth-message").textContent = "";
   try {
     const info = await api<SessionInfo>(
@@ -565,7 +547,7 @@ byId<HTMLFormElement>("auth-form").addEventListener("submit", async (event) => {
   } catch (error) {
     byId("auth-message").textContent = errorText(error);
   } finally {
-    button.disabled = false;
+    landing.setBusy(false);
   }
 });
 byId("signout").addEventListener("click", async () => {
@@ -585,17 +567,15 @@ async function enterWorkspace(info: SessionInfo): Promise<void> {
   byId("account-email").textContent = info.email;
   const current = await api<SessionInfo>("/api/session");
   if (!csrf || csrf !== sessionToken) return;
+  isOwner = current.is_owner === true;
+  if (landing.studioSelected) {
+    if (isOwner) window.location.replace("/studio");
+    else landing.denyStudio();
+    return;
+  }
   const sourceChoices = await api<SourceOption[]>("/api/source-options");
   if (!csrf || csrf !== sessionToken) return;
   sourceFilter.load(sourceChoices);
-  isOwner = current.is_owner === true;
-  if (
-    isOwner &&
-    new URLSearchParams(window.location.search).get("open") === "studio"
-  ) {
-    window.location.replace("/studio");
-    return;
-  }
   byId("coverage-nav").hidden = !isOwner;
   byId("crm-nav").hidden = !isOwner;
   byId("finance-nav").hidden = !isOwner;
