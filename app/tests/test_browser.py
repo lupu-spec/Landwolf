@@ -925,7 +925,7 @@ def test_complete_free_beta_journey(browser_server: tuple[str, int]) -> None:
         page.set_viewport_size({"width": 790, "height": 1000})
         expect(page.locator(".story-heading-line")).to_have_css("display", "inline")
         expect(page.locator(".auth-heading-line")).to_have_css("display", "inline")
-        assert re.search(r"Choose your\s+workspace", page.locator(".story-copy h1").text_content())
+        assert re.search(r"Choose your\s+workspace", page.locator("#auth-view h1").text_content())
         assert re.search(r"LandWolf\s+Property Search", page.locator("#auth-title").text_content())
         page.set_viewport_size({"width": 1440, "height": 1000})
         page.screenshot(path=str(screenshots / "login.png"), full_page=True)

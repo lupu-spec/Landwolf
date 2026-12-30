@@ -344,153 +344,8 @@ svg {
   border-radius: 4px;
   white-space: nowrap;
 }
-.auth-layout {
-  max-width: 1250px;
-  margin: clamp(32px, 5vw, 72px) auto;
-  padding: 0 clamp(24px, 5vw, 64px);
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 74px);
-  align-items: start;
-  overflow-wrap: anywhere;
-}
-.story-copy h1 {
-  font-size: clamp(2rem, 3.4vw, 2.95rem);
-  line-height: 1.1;
-  letter-spacing: -0.05em;
-  margin-bottom: 32px;
-}
-.workspace-options {
-  min-width: 0;
-  display: grid;
-  gap: 20px;
-  padding: 0;
-  margin: 0;
-  border: none;
-}
-.workspace-option {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px 14px;
-  padding: clamp(22px, 2.3vw, 32px);
-  border-radius: 20px;
-  color: #fff;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-}
-.workspace-option:has(:checked) {
-  outline: 2px solid var(--blue);
-  outline-offset: 4px;
-}
-.workspace-option:has(:focus-visible) {
-  outline: 4px solid var(--focus);
-  outline-offset: 4px;
-}
-.workspace-options:disabled label {
-  cursor: default;
-}
-.property-option {
-  background:
-    linear-gradient(65deg, #0d1619f5, #111a2066 85%),
-    var(--navy) url("/assets/landscape.webp") center 57% / cover;
-}
-.studio-option {
-  background: radial-gradient(ellipse at 90% 55%, #163566, #0c172d 65%);
-}
-#studio-landscape {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+.auth-content {
   width: 100%;
-  height: 100%;
-  mask-image: linear-gradient(80deg, #0002, #0005 55%, #000);
-}
-.workspace-option input {
-  grid-area: 1 / 3;
-  appearance: none;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  margin: 0;
-  cursor: inherit;
-  outline: none;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  background: #151b2990;
-}
-.workspace-option input:checked {
-  background: #fff;
-}
-.workspace-option input:checked::after {
-  content: "";
-  display: block;
-  margin: 4px auto;
-  width: 5px;
-  height: 10px;
-  border: solid #172137;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.workspace-options:enabled .workspace-option:hover .option-name {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-}
-.option-icon {
-  grid-area: 1 / 1;
-  width: 30px;
-  height: 30px;
-  stroke-width: 1.6;
-}
-.studio-lock {
-  grid-area: 1 / 2;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.8rem;
-  color: #d0e1ff;
-}
-.studio-lock svg {
-  width: 15px;
-  height: 15px;
-}
-.option-name {
-  grid-column: 1 / -1;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  font-size: clamp(1.4rem, 2vw, 1.85rem);
-  margin-top: 28px;
-}
-.option-description {
-  grid-column: 1 / -1;
-  line-height: 1.45;
-  font-size: 0.95rem;
-  text-shadow: 0 1px 5px #000;
-}
-.photo-credit {
-  margin-top: 14px;
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-.auth-panel {
-  padding: clamp(28px, 3.1vw, 46px);
-}
-.auth-content h2 {
-  line-height: 1.2;
-  margin-bottom: 22px;
-  font-size: clamp(1.55rem, 2.25vw, 2rem);
-}
-#studio-access {
-  font-size: 0.95rem;
-  margin-bottom: 28px;
-}
-#studio-denied a {
-  margin-top: 24px;
-  text-decoration: none;
 }
 .segmented {
   display: inline-flex;
@@ -513,14 +368,6 @@ svg {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 4px #17394e13;
-}
-.auth-tabs {
-  display: flex;
-  margin: 25px 0;
-}
-.auth-tabs button {
-  flex: 1;
-  font-size: 0.88rem;
 }
 .auth-content label {
   display: block;
@@ -558,28 +405,6 @@ input::placeholder {
 }
 .form-message:empty {
   display: none;
-}
-.auth-support {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.84rem;
-  margin-top: 12px;
-}
-.auth-support button {
-  padding: 0;
-  min-height: 44px;
-}
-#property-terms {
-  color: var(--muted);
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  font-size: 0.8rem;
-}
-#property-terms p + p {
-  margin-top: 10px;
 }
 .workspace {
   max-width: 1680px;
@@ -1642,34 +1467,6 @@ input::placeholder {
   .coverage-strip button {
     white-space: nowrap;
   }
-  .auth-layout {
-    max-width: 760px;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    margin: 28px auto;
-  }
-  .story-copy h1 {
-    margin-bottom: 24px;
-  }
-  .workspace-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .workspace-option {
-    align-content: start;
-    padding: 18px;
-    gap: 6px 9px;
-  }
-  .option-name {
-    margin-top: 14px;
-    font-size: 1.28rem;
-  }
-  .option-description {
-    font-size: 0.85rem;
-  }
-  .auth-panel {
-    padding: 28px;
-  }
   .site-footer {
     flex-direction: column;
     gap: 10px;
@@ -1706,73 +1503,6 @@ input::placeholder {
   }
   .source-card {
     padding: 18px;
-  }
-}
-@media (max-width: 640px) {
-  .auth-layout {
-    padding: 0 18px;
-    gap: 18px;
-    margin: 22px auto;
-  }
-  .story-copy h1 {
-    margin-bottom: 20px;
-    font-size: 1.8rem;
-  }
-  .auth-layout .eyebrow {
-    margin-bottom: 5px;
-    font-size: 0.65rem;
-  }
-  .workspace-options {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .workspace-option {
-    padding: 16px;
-    align-content: center;
-    border-radius: 15px;
-    gap: 4px 10px;
-  }
-  .workspace-option input {
-    width: 22px;
-    height: 22px;
-    grid-row: 1 / 3;
-  }
-  .workspace-option input:checked::after {
-    margin-top: 2px;
-  }
-  .option-icon {
-    grid-row: 1 / 3;
-    width: 23px;
-    height: 23px;
-  }
-  .option-name {
-    grid-column: 2;
-    margin: 0;
-    font-size: 1.06rem;
-  }
-  .studio-lock {
-    grid-area: 2 / 2;
-    font-size: 0.75rem;
-  }
-  .property-option .option-name {
-    grid-row: 1 / 3;
-  }
-  .option-description {
-    display: none;
-  }
-  .photo-credit {
-    font-size: 0.63rem;
-    margin-top: 9px;
-  }
-  .auth-panel {
-    padding: 22px 18px;
-  }
-  .auth-content h2 {
-    font-size: 1.35rem;
-    margin-bottom: 16px;
-  }
-  .auth-tabs {
-    margin: 14px 0;
   }
 }
 @media (max-width: 480px) {
@@ -3634,38 +3364,4 @@ select {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-width: 100%;
-}
-
-/* Keep the help launcher clear of the landing page's footer links. */
-@media (min-width: 640px) {
-  body:has(#auth-view:not([hidden])) > .wolf-assistant .wolf-launcher {
-    padding: 5px 8px;
-  }
-  body:has(#auth-view:not([hidden]))
-    > .wolf-assistant
-    .wolf-launcher
-    > span:last-child {
-    display: none;
-  }
-  body:has(#auth-view:not([hidden])) .site-footer {
-    padding-right: 116px;
-  }
-}
-@media (max-width: 360px) {
-  .auth-layout .auth-tabs button,
-  .auth-layout #auth-submit {
-    padding-inline: 8px;
-    font-size: 0.81rem;
-  }
-  .story-copy h1 {
-    font-size: 1.55rem;
-  }
-}
-@media (forced-colors: active) {
-  .workspace-option input {
-    appearance: auto;
-  }
-  .workspace-option input::after {
-    display: none;
-  }
 }

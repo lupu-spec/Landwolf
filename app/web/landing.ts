@@ -17,15 +17,16 @@ export function setupLanding(facebookTrial: boolean) {
   function render(register = false) {
     const isStudio = studio.checked;
     const destination = isStudio ? "AI Studio" : "Property Search";
-    byId("auth-action").textContent = register
-      ? "CREATE AN ACCOUNT FOR"
-      : "SIGN IN TO";
+    byId("password-help").hidden = !register;
+    password.placeholder = register
+      ? "At least 12 characters"
+      : "Enter your password";
     byId("auth-destination").textContent = destination;
     byId("auth-tabs").hidden = isStudio;
     const terms = byId("property-terms");
     terms.hidden = isStudio;
     if (register) byId("auth-form").before(terms);
-    else byId("auth-controls").append(terms);
+    else byId("auth-view").append(terms);
     byId("studio-access").hidden = !isStudio;
     byId("facebook-trial-offer").hidden = !facebookTrial;
     profile.hidden = !register;
@@ -73,7 +74,6 @@ export function setupLanding(facebookTrial: boolean) {
       choices.disabled = true;
       byId("auth-controls").hidden = true;
       denied.hidden = false;
-      byId("auth-action").textContent = "ACCESS RESTRICTED";
       byId("signout").hidden = false;
       denied.querySelector("a")?.focus();
     },

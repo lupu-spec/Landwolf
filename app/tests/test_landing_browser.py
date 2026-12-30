@@ -30,6 +30,12 @@ def test_workspace_choice_and_owner_login(browser_server, engine, width):
         choice = page.get_by_role("group", name="Choose your workspace")
         search = choice.get_by_role("radio", name="LandWolf Property Search")
         studio = choice.get_by_role("radio", name="LandWolf AI Studio")
+        logo = page.get_by_role("link", name="LandWolf home").locator("img")
+        expect(logo).to_have_js_property("naturalWidth", 1536)
+        assert logo.evaluate("""img => Math.abs(img.getBoundingClientRect().left
+                                + img.clientWidth / 2 - innerWidth / 2) <= 1""")
+        expect(page.locator("#studio-landscape")).to_have_css("position", "fixed")
+        assert page.locator("#studio-landscape").evaluate("c => c.width >= innerWidth")
         expect(search).to_be_checked()
         expect(studio).not_to_be_checked()
         expect(page.locator("#auth-submit")).to_have_accessible_name("Sign in to Property Search")

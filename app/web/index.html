@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/assets/leaflet.css" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="stylesheet" href="/assets/graphite.css" />
+    <link rel="stylesheet" href="/assets/landing.css" />
     <script type="module" src="/assets/app.js"></script>
   </head>
   <body>
@@ -264,75 +265,53 @@
       </div>
     </header>
     <main id="main" tabindex="-1">
-      <section id="auth-view" class="auth-layout">
-        <div class="story-copy">
-          <p class="eyebrow">WELCOME TO LANDWOLF</p>
-          <h1 id="workspace-choice">
-            Choose your <span class="story-heading-line">workspace</span>
-          </h1>
-          <fieldset
-            class="workspace-options"
-            id="workspace-options"
-            aria-labelledby="workspace-choice"
-          >
-            <label class="workspace-option property-option">
-              <input
-                id="property-option"
-                type="radio"
-                name="destination"
-                value="property"
-                checked
-                aria-labelledby="property-name"
-                aria-describedby="property-description"
-              />
-              <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
-              <span class="option-name" id="property-name"
-                >LandWolf Property Search</span
-              >
-              <span class="option-description" id="property-description"
-                >Explore listings, research land and evaluate deals.</span
-              >
-            </label>
-            <label class="workspace-option studio-option">
-              <canvas id="studio-landscape" aria-hidden="true"></canvas>
-              <input
-                id="studio-option"
-                type="radio"
-                name="destination"
-                value="studio"
-                aria-labelledby="studio-name"
-                aria-describedby="studio-restriction studio-description"
-              />
-              <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M10 3c1 7 2 8 9 9-7 1-8 2-9 9-1-7-2-8-9-9 7-1 8-2 9-9ZM19 1v6m-3-3h6m-2 13v4m-2-2h4"
-                />
-              </svg>
-              <span class="option-name" id="studio-name"
-                >LandWolf AI Studio</span
-              >
-              <span class="option-description" id="studio-description"
-                >Chat, create media and share work with Codex.</span
-              >
-              <span class="studio-lock" id="studio-restriction">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="5" y="10" width="14" height="11" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
-                >Owner only
-              </span>
-            </label>
-          </fieldset>
-          <p class="photo-credit">
-            Land photography by the Texas General Land Office
-          </p>
-        </div>
+      <section id="auth-view">
+        <canvas id="studio-landscape" aria-hidden="true"></canvas>
+        <h1 id="workspace-choice">
+          Choose your <span class="story-heading-line">workspace</span>
+        </h1>
+        <fieldset id="workspace-options" aria-labelledby="workspace-choice">
+          <label class="workspace-option">
+            <input
+              id="property-option"
+              type="radio"
+              name="destination"
+              value="property"
+              checked
+              aria-labelledby="property-name"
+            />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" />
+            </svg>
+            <span id="property-name"
+              ><span class="sr-only">LandWolf </span>Property Search</span
+            >
+          </label>
+          <label class="workspace-option">
+            <input
+              id="studio-option"
+              type="radio"
+              name="destination"
+              value="studio"
+              aria-labelledby="studio-name"
+              aria-describedby="studio-access"
+            />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />
+            </svg>
+            <span id="studio-name"
+              ><span class="sr-only">LandWolf </span>AI Studio</span
+            >
+            <svg class="studio-lock" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+            </svg>
+          </label>
+        </fieldset>
         <div class="auth-panel">
           <div class="auth-content">
-            <p class="eyebrow" id="auth-action">SIGN IN TO</p>
-            <h2 id="auth-title" aria-live="polite">
+            <h2 id="auth-title" class="sr-only" aria-live="polite">
               LandWolf
               <span class="auth-heading-line" id="auth-destination"
                 >Property Search</span
@@ -350,10 +329,10 @@
             </div>
             <div id="auth-controls">
               <p id="studio-access" class="muted" hidden>
-                Sign in with your L91 owner account to open AI Studio.
+                AI Studio requires the L91 owner account.
               </p>
               <div
-                class="segmented auth-tabs"
+                class="auth-tabs"
                 id="auth-tabs"
                 role="group"
                 aria-label="Account action"
@@ -363,7 +342,7 @@
                   Create account
                 </button>
               </div>
-              <form id="auth-form" method="post">
+              <form id="auth-form" method="post" aria-labelledby="auth-title">
                 <label for="email">Email address</label
                 ><input
                   id="email"
@@ -384,10 +363,10 @@
                   minlength="12"
                   maxlength="128"
                   autocomplete="current-password"
-                  placeholder="At least 12 characters"
+                  placeholder="Enter your password"
                   required
                 />
-                <p id="password-help" class="input-note">
+                <p id="password-help" class="input-note" hidden>
                   Use a unique password of 12–128 characters.
                 </p>
                 <fieldset
@@ -516,32 +495,31 @@
                 </button>
                 <a href="mailto:support.landwolf@gmail.com">Contact support</a>
               </p>
-              <div id="property-terms">
-                <p class="muted">
-                  Standard memberships cost $29/month or $299/year. Invited
-                  pilots and owner-granted complimentary accounts have separate
-                  terms. Creating an account alone never starts billing.
-                </p>
-                <p id="facebook-trial-offer" class="muted" hidden>
-                  Thanks for considering our feedback trial. The survey
-                  requirements and billing protections are explained below.
-                </p>
-                <p class="muted" id="trial-signup-offer" hidden>
-                  Eligible new users can choose up to 90 days of free access
-                  after signup. Saving a payment method with Stripe does not
-                  start a charge. To keep the promotional access, complete
-                  brief, honest feedback check-ins on days 30, 60 and 90. Miss a
-                  check-in? We'll email you at least seven days before any
-                  potential $29/month billing, with the exact start date and a
-                  chance to complete feedback or cancel online. No retroactive
-                  trial charges. Complete all three surveys, and the trial ends
-                  without automatic billing. You can choose a paid plan
-                  separately.
-                  <a href="/trial-terms">Read full trial terms</a>.
-                </p>
-              </div>
             </div>
           </div>
+        </div>
+        <div id="property-terms">
+          <p class="muted">
+            Standard memberships cost $29/month or $299/year. Invited pilots and
+            owner-granted complimentary accounts have separate terms. Creating
+            an account alone never starts billing.
+          </p>
+          <p id="facebook-trial-offer" class="muted" hidden>
+            Thanks for considering our feedback trial. The survey requirements
+            and billing protections are explained below.
+          </p>
+          <p class="muted" id="trial-signup-offer" hidden>
+            Eligible new users can choose up to 90 days of free access after
+            signup. Saving a payment method with Stripe does not start a charge.
+            To keep the promotional access, complete brief, honest feedback
+            check-ins on days 30, 60 and 90. Miss a check-in? We'll email you at
+            least seven days before any potential $29/month billing, with the
+            exact start date and a chance to complete feedback or cancel online.
+            No retroactive trial charges. Complete all three surveys, and the
+            trial ends without automatic billing. You can choose a paid plan
+            separately.
+            <a href="/trial-terms">Read full trial terms</a>.
+          </p>
         </div>
       </section>
 
