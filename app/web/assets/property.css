@@ -1,0 +1,465 @@
+/* The property workspace shares Studio's wordmark, terrain and controls.
+   Keep document pages, the signed-out form and printed reports independent. */
+#workspace-terrain {
+  display: none;
+}
+@media screen {
+  body:has(#workspace:not([hidden])) {
+    --canvas: #eef2f8;
+    --surface: #fcfdff;
+    --soft: #edf2fa;
+    --blue: #2157a8;
+    --muted: #506078;
+    --line: #ccd6e6;
+    --border: var(--line);
+    --control-line: #8493aa;
+    --placeholder: #596980;
+    --hover: #dce8fc;
+    --tile: #f3f6fb;
+    --glint: transparent;
+    --glass: linear-gradient(145deg, #ffffff, #f7faff);
+    --glass-edge: #c5d1e3;
+    --shadow: 0 6px 20px #0c234311;
+    --focus: #145ac7;
+    --header: #e5ecf7;
+    --selected: #dceaff;
+    --selected-border: #6695dd;
+    --wallpaper:
+      radial-gradient(ellipse 85% 55% at 55% 5%, #dce8fc, transparent),
+      var(--canvas);
+    background: var(--wallpaper) fixed;
+    color: var(--ink);
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    min-height: 100svh;
+  }
+  :root[data-theme="dark"] body:has(#workspace:not([hidden])) {
+    --canvas: #090c12;
+    --surface: #111722;
+    --soft: #101622;
+    --blue: #9bc5ff;
+    --muted: #afbdd2;
+    --line: #303b4e;
+    --control-line: #53637b;
+    --placeholder: #a1aec4;
+    --hover: #233149;
+    --tile: #1b2433;
+    --glass: linear-gradient(145deg, #1c2331, #151c29);
+    --glass-edge: #37445b;
+    --shadow: 0 8px 24px #02071438;
+    --focus: #90c1ff;
+    --header: #0e1119;
+    --selected: #233b5c;
+    --selected-border: #75abff;
+    --wallpaper:
+      radial-gradient(
+        ellipse 80% 52% at 55% 18%,
+        #111d33,
+        #0b111d 60%,
+        transparent
+      ),
+      var(--canvas);
+  }
+
+  /* A solid rail keeps text legible above both the map and the canvas. */
+  .site-header:has(#main-nav:not([hidden])) {
+    --ink: #f1f2f6;
+    --muted: #b9c4d6;
+    --blue: #a6caff;
+    --surface: #10151f;
+    --tile: #10151f;
+    --hover: #202a3b;
+    --control-line: #394456;
+    --focus: #90c1ff;
+    color-scheme: dark;
+    background: #0e1118;
+    color: var(--ink);
+    border-bottom: 1px solid #262e3c;
+    box-shadow: none;
+    min-height: 84px;
+    padding-block: 0;
+  }
+  .site-header:has(#main-nav:not([hidden])) .brand img {
+    margin: 0;
+    width: clamp(140px, 14vw, 190px);
+    height: auto;
+    border-radius: 0;
+    filter: invert(1) contrast(1.12);
+    mix-blend-mode: screen;
+  }
+  .site-header:has(#main-nav:not([hidden])) :is(.theme-control, #signout) {
+    background: var(--surface);
+    border: 1px solid #394456;
+    box-shadow: none;
+    border-radius: 10px;
+  }
+  .site-header:has(#main-nav:not([hidden])) #signout:hover {
+    background: var(--hover);
+  }
+  .navigation-dock:has(#main-nav:not([hidden])) {
+    background: #0e1118;
+    box-shadow: none;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .dock-track:has(#main-nav:not([hidden])) {
+    padding-block: 18px 8px;
+    align-items: center;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-item {
+    flex-basis: 4.7rem;
+    min-height: 54px;
+    gap: 3px;
+    padding: 0 1px 3px;
+    color: #b6c1d4;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-tile {
+    height: 32px;
+    width: 40px;
+    flex-basis: 32px;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    color: inherit;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-tile svg {
+    width: 21px;
+    height: 21px;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-item.active {
+    color: #acd1ff;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-item.active::after {
+    background: #78acff;
+    border-radius: 2px;
+    width: 20px;
+    height: 2px;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .active .dock-tile {
+    background: #233b5c;
+    border-color: #43699d;
+    color: #bddeff;
+  }
+  .dock-track:has(#main-nav:not([hidden])) .dock-label {
+    font-size: 0.73rem;
+    letter-spacing: normal;
+    font-weight: 500;
+  }
+  .navigation-dock:has(#main-nav:not([hidden])) :focus-visible {
+    outline-color: #90c1ff;
+  }
+  @media (min-width: 1151px) {
+    .dock-track:has(#main-nav:not([hidden])) {
+      width: 29.2rem;
+    }
+  }
+  @media (max-width: 1000px) {
+    .site-header:has(#main-nav:not([hidden])) .brand img {
+      max-width: 100%;
+      min-width: 0;
+    }
+  }
+  @media (max-width: 639px) {
+    .site-header:has(#main-nav:not([hidden])) {
+      min-height: 72px;
+    }
+    .site-header:has(#main-nav:not([hidden])) .brand img {
+      width: min(34vw, 160px);
+    }
+    .navigation-dock:has(#main-nav:not([hidden])) {
+      background: #101722;
+      border-color: #39485f;
+      box-shadow: 0 4px 20px #0308154d;
+    }
+    .dock-track:has(#main-nav:not([hidden])) {
+      padding-block: 11px 9px;
+    }
+    .dock-track:has(#main-nav:not([hidden])) .dock-item {
+      flex-basis: 4.25rem;
+    }
+  }
+
+  /* Keep the landscape outside the data, photos and map. */
+  .workspace-heading {
+    position: relative;
+    isolation: isolate;
+    min-height: 80px;
+    margin-bottom: 14px;
+  }
+  #workspace-terrain {
+    display: block;
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    width: 100%;
+    height: 175%;
+    left: 0;
+    bottom: -12px;
+    mask-image: radial-gradient(
+      ellipse 42% 36% at 55% 68%,
+      #000d 15%,
+      #0009 56%,
+      transparent 91%
+    );
+  }
+  :root[data-theme="light"] #workspace-terrain {
+    opacity: 0.4;
+  }
+  #workspace-title {
+    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    letter-spacing: -0.046em;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .workspace-heading .signed-in div > span {
+    font-size: 0.78rem;
+    letter-spacing: normal;
+  }
+  .workspace-heading .signed-in strong {
+    font-size: 0.875rem;
+  }
+  .workspace-heading .account-avatar {
+    border: 1px solid var(--selected-border);
+    background: var(--selected);
+    color: var(--blue);
+  }
+  .workspace .email-verification {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin: 0 0 16px;
+  }
+  .workspace .source-panel,
+  .workspace .search-bar,
+  .workspace .property-card,
+  .workspace .map-panel,
+  .workspace .finance-card,
+  .workspace .finance-section,
+  .workspace .finance-chart,
+  .workspace .trust-panel,
+  .workspace .trial-card,
+  .workspace .feature-roadmap,
+  .workspace #crm-panel,
+  .property-dialog,
+  body:has(#workspace:not([hidden]))
+    :is(.wolf-chat-panel, .account-dialog, .decision-workspace) {
+    border-radius: 18px;
+  }
+  .workspace
+    :is(
+      .metric,
+      .source-card,
+      .hunt-advanced,
+      .billing-plan-card,
+      .crm-contact,
+      .crm-admin-section,
+      .feedback-response
+    ),
+  .property-dialog
+    :is(
+      .metric,
+      .histogram-panel,
+      .analysis-advanced,
+      .decision-section,
+      .decision-goal
+    ) {
+    border-radius: 12px;
+  }
+  .workspace .eyebrow,
+  .property-dialog .eyebrow {
+    color: var(--blue);
+    font-size: 0.73rem;
+    letter-spacing: 0.1em;
+  }
+  .workspace :is(h2, h3),
+  .property-dialog :is(h2, h3) {
+    letter-spacing: -0.025em;
+  }
+  body:has(#workspace:not([hidden]))
+    :is(
+      .button,
+      .icon-button,
+      .keyboard-done,
+      .wolf-chip,
+      .wolf-icon-button,
+      .map-property-choice
+    ) {
+    border-radius: 10px;
+    box-shadow: none;
+    border-color: var(--control-line);
+  }
+  body:has(#workspace:not([hidden])) :is(.button.primary, .wolf-send) {
+    color: #fff;
+    border: 1px solid #518dfa;
+    background: #2365da;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px #0b45ab1a;
+  }
+  body:has(#workspace:not([hidden])) :is(.button.primary, .wolf-send):hover {
+    background: #2158bc;
+  }
+  body:has(#workspace:not([hidden]))
+    :is(input:not([type="checkbox"], [type="radio"]), textarea, select):not(
+      #appearance
+    ) {
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  body:has(#workspace:not([hidden]))
+    :is(.segmented, .wolf-account-card, .wolf-message) {
+    border-radius: 12px;
+  }
+  body:has(#workspace:not([hidden])) .segmented button[aria-pressed="true"] {
+    background: var(--selected);
+    color: var(--blue);
+    box-shadow: inset 0 0 0 1px var(--selected-border);
+  }
+  .workspace .search-bar {
+    grid-template-columns:
+      minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 0.75fr)
+      minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.3fr) auto;
+    gap: 14px;
+    padding: 20px;
+  }
+  .search-bar .field,
+  .results-layout > * {
+    min-width: 0;
+  }
+  .workspace .search-bar label {
+    font-size: 0.86rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .workspace .search-bar .search-submit {
+    align-items: center;
+    justify-content: center;
+  }
+  .search-guidance {
+    margin: 10px 2px 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .workspace .coverage-strip {
+    padding: 6px 2px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace .coverage-strip p:before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 9px;
+    color: inherit;
+    background: currentColor;
+    border-radius: 50%;
+    vertical-align: 0.1em;
+  }
+  .workspace .results-toolbar h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+  .workspace .results-toolbar p {
+    font-size: 0.83rem;
+  }
+  .workspace .property-card:hover,
+  .workspace .property-card:focus-within {
+    border-color: var(--selected-border);
+  }
+  .workspace .card-heading h3 {
+    font-size: 1.08rem;
+    line-height: 1.35;
+  }
+  .workspace .card-price,
+  .property-dialog .metric,
+  .workspace .finance-card strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace .card-price {
+    font-size: 1.45rem;
+    font-weight: 600;
+  }
+  .workspace .card-detail {
+    min-height: 44px;
+    font-size: 0.83rem;
+  }
+  .workspace .map-pin {
+    background: #164795;
+    border-color: #fff;
+  }
+  .workspace .map-pin:hover {
+    background: #2365da;
+  }
+  .workspace .map-label {
+    font-size: 0.75rem;
+    gap: 12px;
+  }
+  .workspace .category-label {
+    font-size: 0.68rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+  }
+  .property-dialog .detail-topbar {
+    border-color: var(--glass-edge);
+  }
+  .property-dialog .detail-photo {
+    border-radius: 12px;
+  }
+  body:has(#workspace:not([hidden])) .wolf-launcher {
+    background: #111927;
+    border-color: #455774;
+    color: #f1f2f6;
+    padding-inline: 8px;
+  }
+  body:has(#workspace:not([hidden])) .wolf-launcher > span:last-child {
+    display: none;
+  }
+  body:has(#workspace:not([hidden])) .wolf-message-user {
+    background: var(--selected);
+    border-color: var(--selected-border);
+  }
+  @media (min-width: 801px) {
+    body:has(#workspace:not([hidden])) .site-footer {
+      padding-right: 116px;
+    }
+  }
+  @media (min-width: 801px) and (max-width: 1230px) {
+    .workspace .search-bar {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .search-bar .location-field {
+      grid-column: span 2;
+    }
+  }
+  @media (max-width: 800px) {
+    .workspace .search-bar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 10px;
+      padding: 16px;
+    }
+    #workspace-terrain {
+      height: 145%;
+      mask-image: radial-gradient(
+        ellipse 32% 36% at 73% 65%,
+        #0008 17%,
+        transparent 95%
+      );
+    }
+    .workspace-heading {
+      min-height: 76px;
+    }
+  }
+  @media (max-width: 560px) {
+    .workspace .search-bar label {
+      font-size: 0.8rem;
+    }
+    .workspace .search-bar :is(.source-field, .search-submit) {
+      grid-column: 1 / -1;
+    }
+    .workspace .results-controls {
+      gap: 8px;
+    }
+  }
+}

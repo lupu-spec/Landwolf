@@ -1,6 +1,7 @@
 import { setupFocusVisibility } from "./focus-visibility";
 import { setupSourceFilter, type SourceOption } from "./source-filter";
 import { sourceLink } from "./source-links";
+import { terrain } from "./studio-terrain";
 import { setupLanding } from "./landing";
 import { setupAppearance } from "./theme";
 import { setupCoverage, type CoverageReport } from "./coverage";
@@ -194,6 +195,7 @@ const facebookTrial =
   new URLSearchParams(window.location.search).get("trial") ===
   "facebook-90-day-feedback";
 const landing = setupLanding(facebookTrial);
+terrain(byId<HTMLCanvasElement>("workspace-terrain"));
 let page = 1;
 let requestSequence = 0;
 let detailSequence = 0;
@@ -692,31 +694,31 @@ async function navigate(
     : managingContacts
       ? "L91 LLC CRM"
       : subscribing
-        ? "LandWolf membership."
+        ? "Membership"
         : givingFeedback
-          ? "Help shape LandWolf."
+          ? "Feedback"
           : sources
-            ? "Know the source. Know the limits."
+            ? "Data coverage"
             : researching
-              ? "Understand the location."
+              ? "Property research"
               : hunting
-                ? "Find the land that fits."
-                : "Find your next opportunity.";
+                ? "Saved Hunts"
+                : "Property Search";
   byId("workspace-description").textContent = managingFinance
     ? "Private revenue, business expenses, and evidence-based growth planning."
     : managingContacts
       ? "Contacts, follow-ups, and registrations across your projects."
       : subscribing
-        ? "Secure payments. Clear terms. Your account stays in control."
+        ? "Review your plan and manage billing."
         : givingFeedback
-          ? "Your experience, your priorities, and your feedback pilot status."
+          ? "Share feedback and check your pilot status."
           : sources
-            ? "A transparent view of connected data and current gaps."
+            ? "Check when each source last updated and which records it covers."
             : researching
-              ? "Public records, with their source and uncertainty in view."
+              ? "Look up public records by address or coordinates."
               : hunting
-                ? "Set your criteria once. Review source-backed matches and changes."
-                : "Real listings. Clear sources. A closer look at what matters.";
+                ? "Save search criteria and review matching listings and changes."
+                : "Search listings across all 50 states. Coverage varies by source.";
   // A tab switch must expose its destination even from a long Research report.
   byId("workspace-title").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "instant" });

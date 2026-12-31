@@ -1,4 +1,4 @@
-# Appearance: silver, glass, light and dark
+# LandWolf appearance
 
 Use **Appearance** in the header on any screen:
 
@@ -18,8 +18,16 @@ site storage resets it to Auto; blocked storage permits changes for the current
 page only. It does not update account data or access. The initial appearance
 loads before the main application to avoid a light flash when Dark is saved.
 
-The supplied logo, property photos and geographic map tiles retain their original
-colors. No photo is darkened or recolored as evidence. Printed research packets
+## Property Search
+
+The signed-in header uses the original LandWolf logo in white on graphite.
+The blue terrain behind each page title comes from AI Studio. Choose Dark
+for Studio’s navy background or Light for its silver counterpart. The header
+stays dark in both. The dock still scrolls and moves to the bottom on phones.
+
+The Data source selector sits with the other filters. On phones it spans
+the row above Search so longer source names have room. Property photos and
+map tiles keep their original colors. Printed research packets
 use a light background. Mobile keyboard Done controls and dock behavior remain.
 
 ## Sign-in and Studio
@@ -36,9 +44,10 @@ LandWolf artwork, product controls and direct instructions. Avoid stock
 illustrations, generic AI symbols, provider branding and marketing slogans.
 Keep membership terms with Property Search and explain who can open Studio.
 
-`web/assets/landing.css` styles the signed-out page and its header. The
-authenticated header, keyboard behavior and dock remain in the shared
-stylesheets. `web/studio-terrain.ts` draws the landscape for both screens.
+`web/assets/landing.css` styles the signed-out page and its header.
+`web/assets/property.css` applies the Studio palette and controls on screen
+after sign-in. The shared stylesheets still handle keyboard and print layouts.
+`web/studio-terrain.ts` draws the landscape on all three screens.
 
 ## Editing and verification
 
