@@ -1,5 +1,151 @@
 # LandWolf verification
 
+## v0.29.1 — AI Studio panes and browser control
+
+[PR #63](https://github.com/lupu-spec/Landwolf/pull/63) adds independent Files
+and Browser windows to the owner-only [AI Studio](https://landwolf.ai/studio).
+The candidate `1e7949bf16cd44ce35a8f215a817cc20ae61ed8c` and both
+deployments share Git tree `c1b37ff16205442e997c7b9dc9e36f32e913b031`.
+
+- Staging `d5456c7249ba42c7be0e978d0836cac797b88ee5` went live at 2026-12-31 06:20:15 UTC in Render deployment `dep-dcqv7o7b9u1s73bc0amg`.
+- Production `e14d664a6dcaa3edae326a11ccc1c3ce6eab9aae` went live at 2026-12-31 06:22:04 UTC in Render deployment `dep-dcqv8krrjlhs739kka3g`.
+
+### Files and boundaries
+
+- `web/studio.html`, `web/studio.css`, `web/studio.ts`, `web/studio-pane.ts`,
+  `web/studio-documents.ts` and `web/studio-markdown.ts` let the owner move
+  the same controls between the dock and two optional pop-outs, reuse files
+  and replies and open cited sources. The preview button includes file size.
+  `web/studio-terrain.ts` schedules redraws on the next animation frame.
+- `web/studio-browser.ts` and `web/studio-drive.ts` handle reviewed context,
+  search and action proposals. Browser data moves into a local attachment.
+  Selecting **Approve and continue** can send one more model request. The tab,
+  original request and current conversation must still match. Each further
+  action requires another approval.
+- `web/companion/` contains the manifest, popup HTML, CSS and script,
+  isolated Studio bridge and worker. A toolbar action pairs a single site
+  and a single production Studio tab for up to 30 minutes. The worker checks
+  the site origin and control before acting. It has no cookie permission.
+  Use the manual workflow for protected pages. Filters for sensitive actions
+  are heuristic. Review every proposal. A click can have side effects.
+- `landwolf/main.py` permits HTTPS frames on Studio. Only user-opened sites
+  are framed, with a script-only sandbox and no referrer. Other routes retain
+  their policies. `landwolf/studio.py`, `landwolf/studio_requests.py` and
+  `landwolf/studio_search.py` enforce the owner check, CSRF and limits on
+  pane search, validate reviewed sources and provide instructions for the
+  model. No server browser, stored website login or remote code execution.
+- `scripts/build.mjs`, `scripts/check_package.py`, `MANIFEST.in`,
+  `eslint.config.js` and `package.json` build and check the helpers.
+  `landwolf/version.py`, `pyproject.toml`, `uv.lock`, `package.json` and
+  `package-lock.json` carry the release version. No dependency changes.
+  `README.md` and [Studio instructions](BRUTAL_STUDIO.md) cover setup.
+  `tests/test_studio.py`, `tests/test_studio_browser.py` and
+  `tests/test_studio_drive_browser.py` cover boundaries, manual sharing,
+  both windows, stale responses and one-step approvals.
+
+### Verification
+
+[Application checks](https://github.com/lupu-spec/Landwolf/actions/runs/52909527498)
+ran the full browser suite and restore test.
+[Legacy](https://github.com/lupu-spec/Landwolf/actions/runs/52909527524) and
+[factory checks](https://github.com/lupu-spec/Landwolf/actions/runs/52909527481)
+also passed. GitHub and local tests ran against the candidate. Passed means
+exit 0. Paths start in app/ unless stated. The focused browser command used
+Playwright Python v1.62.0-noble. PostgreSQL 18 ran in a disposable container.
+Local validation scripts live outside the product checkout.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check` | Passed |
+| `uv sync --frozen --dev` | Passed |
+| `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts` | Passed |
+| `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts` | Passed |
+| `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed |
+| `.venv/bin/python scripts/check_postgres.py` | Passed |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_studio_drive_browser.py tests/test_landing_browser.py` | Passed |
+| `.venv/bin/python -m build` | Passed |
+| `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf` | Passed |
+| `.venv/bin/pip-audit --local --skip-editable` | Passed |
+| `npm audit --audit-level=moderate` | Passed |
+| `npm run secrets` | Passed |
+| `git diff --check` | Passed |
+| `git status --short` | Passed |
+| `.venv/bin/python scripts/check_restore.py` in CI | Passed, exact row digests across 49 tables |
+| `.venv/bin/pytest -q -m browser` in CI | Passed, 184 tests |
+| `.venv/bin/pytest -q --tb=short tests/test_studio.py` | Passed, 22 cases |
+| `.venv/bin/pytest -q --tb=short tests/test_studio_browser.py -k panes` | Passed, desktop Chromium and phone WebKit |
+| `.venv/bin/pytest -q --tb=short tests/test_studio_drive_browser.py` | Passed |
+| `PYTHONPATH=. .venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `npm ci --no-fund` and `npm run build` with Dockerfile frontend inputs | Passed |
+| `unzip -t` for landwolf-browser.zip and landwolf-safari-source.zip | Passed |
+| `.venv/bin/ruff format landwolf/studio*.py scripts/check_package.py tests/test_studio*.py` | Passed |
+| `node_modules/.bin/prettier --write web/studio*.ts web/studio.css web/companion/* scripts/build.mjs package.json eslint.config.js` | Passed |
+| `PYTHONPATH=.:tests .venv/bin/python ../../../parcel-demo.py` | Initially failed, then passed after adding literal spacing between name and size |
+| `PYTHONPATH=.:tests .venv/bin/python -u ../../qa.py` | Passed after correcting the resize control and pop-out styles |
+| `PYTHONPATH=. .venv/bin/python -u ../../companion.py` | Failed to obtain activeTab from an ordinary test page. Replaced by an actual toolbar test |
+| `FIXTURE_HOST=1 PYTHONPATH=. .venv/bin/python -u ../../companion.py` | Passed after excluding sensitive button text |
+| `FIXTURE_HOST=1 PYTHONPATH=.:tests .venv/bin/python ../../continue-test.py` | Passed with a temporary test-host permission |
+| `.venv/bin/python -u /proof/native.py` in network-disabled Chromium/Xvfb | Passed with the unmodified ZIP and real toolbar permission |
+| `PYTHONPATH=.:tests .venv/bin/python ../../../live-search.py` | Failed on the News feed. Web returned six usable links on each run |
+| `git diff --cached --check` and `git diff --check main HEAD` | Passed |
+| `git diff --exit-code --stat` comparing deployment trees | Passed |
+| `.venv/bin/python ../../research/studio/labels/hosted.py staging d5456c7249ba42c7be0e978d0836cac797b88ee5` | Passed |
+| `.venv/bin/python ../../research/studio/labels/hosted.py production e14d664a6dcaa3edae326a11ccc1c3ce6eab9aae` | Passed |
+
+An earlier 12-case focused browser run failed in WebKit with an undelivered
+ResizeObserver notification. The pane now measures the divider on opening
+and resizing. Canvas redraws run outside the layout callback. A repeat of
+`.venv/bin/pytest -q -m browser --tb=short tests/test_studio_browser.py -k "panes and webkit"`
+passed four consecutive times. No browser error or comparison was excluded.
+
+The final local run passed 807 non-browser tests, 30 frontend tests and
+12 focused Studio and landing browser cases. Both dependency audits passed
+with the editable application excluded from the Python audit. Starlette and
+AnyIO test-client deprecation warnings remain. An optional local pytest cache write
+failed after a container run. All focused tests completed. Initial lint failures for
+a line length and a JavaScript alias were fixed. The pane check exercised
+320, 390, 834, 910, 1200 and 1440 px layouts and both pop-outs. The first
+Xvfb wrapper did not start the test as container PID 1. Starting a separate
+virtual display inside the same network-disabled container worked. The
+test connected a synthetic viewer, approved a click, returned the updated
+view to chat, confirmed the next action waited, filled a search field and
+disconnected. The page and model responses were fixtures. The test excluded
+form values, hidden text, URL query and fragment from the model request.
+
+Local query checks (`PYTHONPATH=. .venv/bin/python ../../public-web.py`,
+`PYTHONPATH=. .venv/bin/python ../../phrase.py` and
+`PYTHONPATH=. .venv/bin/python ../../diagnose-search.py`) exited 0.
+Result quality varied. A NASA query returned relevant mission material.
+The county map query returned the county homepage and unrelated matches.
+Inspect citations before relying on them or share a verified page directly.
+
+The earlier v0.29.0 checks returned six results from each search feed.
+The latest candidate still returned six public Bing results. Google News
+was unavailable from the local test network across retries. A diagnostic
+`PYTHONPATH=. .venv/bin/python ../../net.py` (exit 0) observed the ordinary
+failure response and an upstream HTTP 503 with an extended wait. The
+application reported search unavailability and the tests confirmed that
+a failed search does not submit a model request. A private hosted owner
+search was not run. No silent provider switch was added.
+
+The hosted HTTPS checks verified the runtime, health, key page headers,
+signed-out asset and API boundaries, deployed bundle and ZIP digests,
+workspace switching and account recovery. Exact-version workflow checks
+are triggered again when the observed release table changes.
+We did not run real owner login, paid model calls, purchases, native Edge or
+Safari control, Xcode packaging and signing. No helper was installed on a
+user device. No app store submission was made.
+
 ## v0.29.0 — AI Studio search and documents
 
 [PR #62](https://github.com/lupu-spec/Landwolf/pull/62) adds an optional
