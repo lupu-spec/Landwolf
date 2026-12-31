@@ -27,7 +27,8 @@
     --wallpaper:
       radial-gradient(ellipse 85% 55% at 55% 5%, #dce8fc, transparent),
       var(--canvas);
-    background: var(--wallpaper) fixed;
+    background: var(--wallpaper);
+    background-attachment: fixed;
     color: var(--ink);
     font-family:
       -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
