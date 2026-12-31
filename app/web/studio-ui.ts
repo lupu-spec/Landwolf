@@ -98,9 +98,11 @@ export function actions(...nodes: HTMLElement[]) {
   row.append(...nodes);
   return row;
 }
-export function download(filename: string, body: string) {
+export function download(filename: string, body: string | Blob) {
   const url = URL.createObjectURL(
-    new Blob([body], { type: "text/plain;charset=utf-8" }),
+    typeof body === "string"
+      ? new Blob([body], { type: "text/plain;charset=utf-8" })
+      : body,
   );
   const a = el("a");
   a.href = url;

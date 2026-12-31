@@ -14,6 +14,10 @@ with ZipFile(wheels[-1]) as wheel:
     required = {
         "landwolf/main.py",
         "landwolf/studio.py",
+        "landwolf/studio_search.py",
+        "landwolf/static/assets/pdf.min.mjs",
+        "landwolf/static/assets/pdf.worker.min.mjs",
+        "landwolf/static/assets/pdfjs-LICENSE.txt",
         "landwolf/studio_models.py",
         "landwolf/studio_requests.py",
         "landwolf/static/studio.html",
@@ -60,6 +64,10 @@ with open_tar(sdists[-1], "r:gz") as archive:
     sources = {name.partition("/")[2] for name in archive.getnames()}
     required_sources = {
         "web/property-context.ts",
+        "web/studio-documents.ts",
+        "web/studio-reader.ts",
+        "web/studio-sheets.ts",
+        "web/studio-markdown.ts",
         "web/source-filter.ts",
         "tests/test_commercial.py",
         "tests/test_commercial_browser.py",

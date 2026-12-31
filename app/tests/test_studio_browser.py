@@ -123,3 +123,187 @@ def test_studio_stream_and_handoff(browser_server):
         assert sent[1]["model"] == "glm-5.4-uncensored" and len(sent[1]["messages"]) == 3
         assert "fixture" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
         browser.close()
+
+
+def office_example(entry, xml):
+    from io import BytesIO
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    stream = BytesIO()
+    with ZipFile(stream, mode="w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr(entry, xml)
+    return stream.getvalue()
+
+
+def pdf_example():
+    # A one-page selectable-text PDF, independent of any installed fonts or office program.
+    stream = b"BT /F1 12 Tf 30 150 Td (LandWolf PDF notes) Tj ET"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+    ]
+    pdf = b"%PDF-1.4\n"
+    rows = b"0000000000 65535 f \n"
+    for i, obj in enumerate(objects, 1):
+        rows += b"%010d 00000 n \n" % len(pdf)
+        pdf += b"%d 0 obj\n" % i + obj + b"\nendobj\n"
+    return (
+        pdf
+        + b"xref\n0 6\n"
+        + rows
+        + b"trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n%d\n%%%%EOF" % len(pdf)
+    )
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+@pytest.mark.parametrize("kind,width", [("chromium", 1440), ("webkit", 390)])
+def test_studio_web_and_documents(browser_server, kind, width):
+    origin, _ = browser_server
+    with sync_playwright() as pw:
+        browser = getattr(pw, kind).launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        sent = []
+        source = {
+            "title": "Mission update",
+            "snippet": "Launch window",
+            "url": "https://example.org/update",
+            "date": "Today",
+        }
+
+        def models(route):
+            data = route.fetch(headers={**route.request.headers, "x-xfield-key": ""}).json()
+            route.fulfill(json=data | {"source": "server"})
+
+        def run(route):
+            request = route.request.post_data_json
+            sent.append(request)
+            if request.get("search", {}).get("query") == "no results":
+                route.fulfill(status=502, json={"detail": "No usable search results."})
+                return
+            rows = [
+                {"sources": [source]},
+                {
+                    "text": "## Report\n\nLaunch [1]\n\n|Type|Count|\n|---|---|\n|Tests|3|\n\n"
+                    "<script>ignored</script>\n\n[bad](javascript:alert)"
+                },
+                {"done": True},
+            ]
+            route.fulfill(
+                body="".join(json.dumps(r) + "\n" for r in rows),
+                content_type="application/x-ndjson",
+            )
+
+        page.route("**/api/admin/studio/models", models)
+        page.route("**/api/admin/studio/run", run)
+        page.goto(origin + "/studio")
+        page.locator("#email").fill("owner-fixture@example.com")
+        page.locator("#password").fill("Test-only passphrase 847!")
+        page.locator("#auth-submit").click()
+        expect(page.locator("#connection")).to_have_text("API connected")
+
+        def upload(name, data):
+            page.locator("#file").set_input_files(
+                {"name": name, "mimeType": "application/octet-stream", "buffer": data}
+            )
+            page.get_by_role("button", name="Preview " + name, exact=True).click()
+
+        examples = [
+            (
+                "brief.docx",
+                office_example(
+                    "word/document.xml",
+                    '<w:document xmlns:w="urn:word"><w:p><w:t>Private brief'
+                    "</w:t></w:p></w:document>",
+                ),
+                "Private brief",
+            ),
+            (
+                "prices.xlsx",
+                office_example(
+                    "xl/worksheets/sheet1.xml",
+                    '<worksheet><row><c r="A1"><v>23500</v></c></row></worksheet>',
+                ),
+                "23500",
+            ),
+            (
+                "deck.pptx",
+                office_example("ppt/slides/slide1.xml", "<slide><p><t>Slide text</t></p></slide>"),
+                "Slide text",
+            ),
+            (
+                "draft.odt",
+                office_example("content.xml", "<office><p>Draft text</p></office>"),
+                "Draft text",
+            ),
+            ("readme.pdf", pdf_example(), "LandWolf PDF notes"),
+        ]
+        for name, data, value in examples:
+            upload(name, data)
+            expect(page.locator(".paper")).to_contain_text(value, timeout=12000)
+            page.locator("#close").click()
+        upload("invalid.docx", b"broken")
+        expect(page.locator("#feedback")).not_to_be_empty()
+        page.locator("#close").click()
+        page.get_by_role("button", name="Remove invalid.docx").click()
+        assert not sent
+        page.locator("#prompt").fill("Use the brief and cite the latest news.")
+        page.locator("#web-search").click()
+        page.locator("#scope").select_option("news")
+        page.locator("#query").fill("no results")
+        page.locator("#send").click()
+        expect(page.locator("#notice")).to_contain_text("No usable search results")
+        expect(page.locator("#prompt")).to_have_value("Use the brief and cite the latest news.")
+        expect(page.locator(".file-chip")).to_have_count(5)
+        page.locator("#query").fill("Artemis launch")
+        output = Path("test-results")
+        output.mkdir(exist_ok=True)
+        page.screenshot(path=str(output / f"studio-query-{kind}.png"))
+        page.locator("#send").click()
+        expect(page.locator(".citation")).to_have_attribute("href", source["url"])
+        expect(page.locator("#web-search")).to_have_attribute("aria-pressed", "false")
+        assert sent[-1]["search"] == {"scope": "news", "query": "Artemis launch"}
+        assert all(v in sent[-1]["messages"][-1]["content"] for _, _, v in examples)
+        assert not page.locator(".rich script,.rich a[href^='javascript']").count()
+        expect(page.locator(".assistant table td").last).to_have_text("3")
+        page.locator(".sources summary").click()
+        expect(page.locator(".sources")).to_contain_text("Launch window")
+        page.screenshot(path=str(output / f"studio-answer-{kind}.png"))
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.get_by_role("button", name="Document", exact=True).click()
+        page.get_by_role("button", name="Edit", exact=True).click()
+        page.get_by_label("Document text").fill("# Final report\n\nRetain <text> & numbers")
+        page.get_by_role("button", name="Preview", exact=True).click()
+        expect(page.locator(".paper h2")).to_have_text("Final report")
+        with page.expect_download() as saved:
+            page.get_by_role("button", name="Save", exact=True).click()
+        assert saved.value.suggested_filename == "Response.docx"
+        page.locator("#close").click()
+        upload("export.docx", saved.value.path().read_bytes())
+        expect(page.locator(".paper")).to_contain_text("Retain <text> & numbers")
+        page.screenshot(path=str(output / f"studio-editor-{kind}.png"))
+        page.get_by_role("button", name="Replace attachment").click()
+        expect(page.locator(".file-chip")).to_have_count(1)
+        expect(page.locator(".file-chip")).to_contain_text("export.md")
+        with page.expect_download() as sheet:
+            page.get_by_role("button", name="Save Excel").click()
+        upload("table.xlsx", sheet.value.path().read_bytes())
+        expect(page.locator(".paper")).to_contain_text("Count")
+        page.locator("#close").click()
+        expect(page.locator(".file-chip")).to_have_count(2)
+        page.locator("#handoff").click()
+        assert source["url"] in page.get_by_label("Editable handoff").input_value()
+        page.locator("#close").click()
+        page.locator("#prompt").fill("Check the edits.")
+        page.locator("#send").click()
+        expect(page.locator(".assistant")).to_have_count(2)
+        expect(page.locator("#send")).to_have_accessible_name("Send message")
+        assert "search" not in sent[-1]
+        assert "Private brief" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
+        assert not errors
+        browser.close()

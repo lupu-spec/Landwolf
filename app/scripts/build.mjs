@@ -55,4 +55,15 @@ await copyFile(
   `${output}/assets/leaflet.css`,
 );
 await cp("web/assets", `${output}/assets`, { recursive: true });
+// Keep the PDF reader off the initial Studio bundle and on the same origin.
+for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
+  await copyFile(
+    "node_modules/pdfjs-dist/build/" + name,
+    output + "/assets/" + name,
+  );
+}
+await copyFile(
+  "node_modules/pdfjs-dist/LICENSE",
+  output + "/assets/pdfjs-LICENSE.txt",
+);
 console.log("LandWolf browser bundle built");

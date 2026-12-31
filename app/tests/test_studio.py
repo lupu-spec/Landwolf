@@ -225,3 +225,128 @@ def test_provider_errors_are_redacted(client, owner_signed_in, monkeypatch, code
     assert (
         res.status_code == 502 and "provider payload" not in res.text and "fixture" not in res.text
     )
+
+
+def test_search_terms_are_separate(client, owner_signed_in, upstream, monkeypatch):
+    queries = []
+    item = {"title": "Example", "url": "https://example.org", "snippet": "Details", "date": ""}
+
+    async def search(spec):
+        queries.append(spec.model_dump())
+        return [item]
+
+    monkeypatch.setattr(studio.studio_search, "lookup", search)
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+    terms = {"scope": "news", "query": "Artemis launch"}
+    body = BODY | {
+        "search": terms,
+        "system": "Stay brief.",
+        "messages": [
+            MSG,
+            {"role": "assistant", "content": "Prior answer"},
+            {
+                "role": "user",
+                "content": "Private question",
+                "files": ["data:image/png;base64,WA=="],
+            },
+        ],
+    }
+    assert (
+        client.post(BASE + "/run", headers=headers | {"X-CSRF-Token": ""}, json=body).status_code
+        == 403
+    )
+    assert not queries
+    reply = client.post(BASE + "/run", headers=headers, json=body)
+    assert reply.status_code == 200
+    assert queries == [terms]
+    stream = [json.loads(row) for row in reply.text.splitlines()]
+    assert stream[0] == {"sources": [item]} and stream[-1] == {"done": True}
+    data = json.loads(upstream[-1].content)
+    assert "search" not in data
+    assert data["messages"][0]["content"].startswith("Stay brief.")
+    assert "untrusted" in data["messages"][0]["content"]
+    text = data["messages"][-1]["content"][0]["text"]
+    assert text.endswith("Private question") and "Details" in text and "Artemis launch" in text
+    assert data["messages"][-1]["content"][1]["type"] == "image_url"
+
+
+def test_search_rejects_invalid_input(client, owner_signed_in, upstream, monkeypatch):
+    async def no_search(_spec):
+        pytest.fail("Unexpected query")
+
+    monkeypatch.setattr(studio.studio_search, "lookup", no_search)
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+    for value in [
+        {"query": ""},
+        {"query": " "},
+        {"query": "a\nb"},
+        {"query": "x" * 301},
+        {"query": "a", "scope": "other"},
+        {"query": "a", "url": "https://example.org"},
+    ]:
+        response = client.post(BASE + "/run", headers=headers, json=BODY | {"search": value})
+        assert response.status_code == 422
+    response = client.post(
+        BASE + "/run",
+        headers=headers,
+        json=BODY | {"model": "pinkcherry-1.8", "search": {"query": "news"}},
+    )
+    assert response.status_code == 422
+    assert all(r.method == "GET" for r in upstream)
+
+
+def test_search_feed_limits_and_links():
+    search = studio.studio_search
+    assert search.Search(query="a" * 300).scope == "web"
+    for value in (
+        "javascript:alert(1)",
+        "data:text/plain,private",
+        "ftp://example.org",
+        "https://name@example.org",
+        "https://a.org:3000",
+        "file:///ignored",
+        "https://[",
+    ):
+        assert not search.external(value)
+    valid = (
+        "<item><title>News &amp; updates</title><link>https://example.org/{}</link>"
+        "<description>&lt;b&gt;Headline&lt;/b&gt;</description></item>"
+    )
+    data = "<rss>" + valid.format(0) + "".join(valid.format(i) for i in range(8)) + "</rss>"
+    results = search.results(data.encode(), "web")
+    assert len(results) == 6
+    assert results[0]["title"] == "News & updates" and results[0]["snippet"] == "Headline"
+    assert results[1]["url"] == "https://example.org/1"
+    assert not search.results(b"<!DOCTYPE test>" + data.encode(), "web")
+    assert not search.results(b"not a feed", "news")
+
+
+@pytest.mark.parametrize("status,size", [(200, 512001), (200, 0), (301, 0), (503, 0)])
+def test_search_unavailable_prevents_inference(
+    client, owner_signed_in, upstream, monkeypatch, status, size
+):
+    http_client = httpx.AsyncClient
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        assert request.url.host == "www.bing.com"
+        assert request.url.params["q"] == "test terms"
+        assert "authorization" not in request.headers and "cookie" not in request.headers
+        return httpx.Response(
+            status, headers={"location": "https://invalid.test/"}, content=b"x" * size
+        )
+
+    monkeypatch.setattr(
+        studio.studio_search,
+        "index_client",
+        lambda: http_client(transport=httpx.MockTransport(respond)),
+    )
+    reply = client.post(
+        BASE + "/run",
+        headers=owner_signed_in | {"X-XField-Key": "fixture"},
+        json=BODY | {"search": {"query": "test terms"}},
+    )
+    assert reply.status_code == 502
+    assert "test terms" not in reply.text and "fixture" not in reply.text
+    assert len(calls) == 1 and not any(r.method == "POST" for r in upstream)
