@@ -1884,3 +1884,10 @@ header [aria-expanded="true"] {
   background: var(--stroke);
   color: white;
 }
+#revision {
+  color: var(--blue);
+  font-size: 13px;
+  padding: 4px 9px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

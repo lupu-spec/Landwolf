@@ -3,7 +3,8 @@ import { brief, incoming, packet, type Line } from "./studio-handoff";
 import {
   clearDocuments,
   filesPane,
-  editor,
+  replacement,
+  type Revision,
   fileSize,
   mediaFile,
   review,
@@ -644,6 +645,23 @@ file.onchange = () => {
 const checkPopup = () => {
   if (csrf) void session();
 };
+const revisions = new WeakMap<Message, Revision>();
+const revisionChip = byId<HTMLButtonElement>("revision");
+let revisionId: number | undefined;
+function targetDocument(target?: Revision) {
+  if (target && (task || current.model.kind !== "chat")) {
+    info("Finish the current reply and select Chat to revise.");
+    return;
+  }
+  revisionId = target?.id;
+  revisionChip.hidden = !target;
+  revisionChip.textContent = target ? "Revise · " + target.name + " ×" : "";
+  if (target) {
+    revisionChip.ariaLabel = "Remove revision target " + target.name;
+    prompt.focus();
+  }
+}
+revisionChip.onclick = () => targetDocument();
 const filesTool = filesPane(
   checkPopup,
   () => ({
@@ -666,6 +684,7 @@ const filesTool = filesPane(
       .reverse(),
   }),
   attach,
+  targetDocument,
 );
 byId("documents").onclick = filesTool.show;
 const browserTool = browserPane(
@@ -877,7 +896,7 @@ function render(preservePosition = false) {
         const text = line.content + references(line.sources);
         const row = actions(
           button("Copy", () => copy(text)),
-          button("Document", () => editor("Response", text, attachOne)),
+          button("Document", () => filesTool.response(text)),
           button("Handoff", () => handoff()),
         );
         if (!line.job) {
@@ -891,6 +910,31 @@ function render(preservePosition = false) {
           row.append(
             button("Retry in new chat", () => revisit(index - 1, "retry")),
           );
+        }
+        const original = revisions.get(line);
+        if (original && !task && index === current.lines.length - 1) {
+          const next = replacement(line.content);
+          if (next) {
+            function dismiss() {
+              revisions.delete(line);
+              review.remove();
+            }
+            const review = actions(
+              button(
+                "Apply revision",
+                () => {
+                  if (!filesTool.apply(original, next))
+                    info(
+                      "The document changed or closed. Request a fresh revision.",
+                    );
+                  dismiss();
+                },
+                "primary",
+              ),
+              button("Dismiss revision", dismiss),
+            );
+            item.append(review);
+          }
         }
         item.append(row);
       }
@@ -1108,6 +1152,33 @@ async function submit(replay?: Message) {
     controller = new AbortController();
   const draft = prompt.value,
     files = replay?.originals || [...current.files];
+  const revision =
+    replay || revisionId === undefined ? undefined : filesTool.snapshot();
+  if (!replay && revisionId !== undefined) {
+    if (
+      m.kind !== "chat" ||
+      !revision ||
+      revision.id !== revisionId ||
+      !revision.text.trim() ||
+      !draft.trim()
+    ) {
+      info("Select Chat and enter an instruction for the open document.");
+      return;
+    }
+    if (
+      files.length >= 10 ||
+      files.reduce((n, f) => n + f.size, 0) + new Blob([revision.text]).size >
+        20000000
+    ) {
+      info("Make room for the document in the attachment limit.");
+      return;
+    }
+    files.push(
+      new File([revision.text], revision.name + ".md", {
+        type: "text/markdown",
+      }),
+    );
+  }
   const line: Message = {
     role: "assistant",
     model: m.name,
@@ -1143,7 +1214,12 @@ async function submit(replay?: Message) {
       ...browserData(files),
       messages: lines.map((entry: Message) => ({
         role: entry.role,
-        content: entry.content + references(entry.sources),
+        content:
+          entry.content +
+          references(entry.sources) +
+          (revision && entry === input
+            ? "\n\nFor a rewrite of the last document, return only the entire revised Markdown in a fenced document block. For discussion, answer normally."
+            : ""),
         files: entry.files,
       })),
     };
@@ -1187,6 +1263,8 @@ async function submit(replay?: Message) {
       line.job = { model: m.id, request_id, kind: m.kind };
       await poll(line, controller.signal);
     }
+    if (revision && !line.note?.startsWith("Output limit reached."))
+      revisions.set(line, revision);
   } catch (e) {
     if (current.lines.includes(line)) {
       await failure(line, e, controller.signal);
@@ -1198,7 +1276,7 @@ async function submit(replay?: Message) {
         if (!current.lines.length)
           conversations.splice(conversations.indexOf(current), 1);
         if (!prompt.value) prompt.value = draft;
-        current.files = files;
+        current.files = revision ? files.slice(0, -1) : files;
         attachments();
         resize();
         history();
@@ -1207,6 +1285,7 @@ async function submit(replay?: Message) {
     } else error(e);
   } finally {
     window.clearInterval(ticker);
+    if (revision && current.lines.includes(line)) targetDocument();
     if (!replay && search && current.lines.includes(line)) {
       current.search = undefined;
       searchDisplay();
@@ -1267,7 +1346,18 @@ byId("modes")
       }),
   );
 send.onclick = () => submit();
-prompt.oninput = resize;
+prompt.oninput = () => {
+  resize();
+  if (
+    revisionId === undefined &&
+    filesTool.visible() &&
+    current.model.kind === "chat" &&
+    /\b(?:revise|rewrite|shorten|edit|expand|redraft|reword|condense)\b[^.!?\n]{0,48}\b(?:document|draft|introduction|intro|conclusion|section|paragraph|report|letter)\b/i.test(
+      prompt.value,
+    )
+  )
+    targetDocument(filesTool.snapshot());
+};
 prompt.onkeydown = (e) => {
   if (
     e.key === "Enter" &&
