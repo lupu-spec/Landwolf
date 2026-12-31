@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session, sessionmaker
 
-from landwolf import admin, auth, studio_search
+from landwolf import admin, auth, studio_read, studio_search
 from landwolf.config import Settings
 from landwolf.studio_models import IDENTIFIER, REFERENCE, Kind, Model, discover
 from landwolf.studio_requests import Job, chat, media, read_run
@@ -219,8 +219,12 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
     def authorize_owner(request: Request) -> None:
         with factory() as db:
             owner = admin.require_owner(request, db, settings, write=True)
-            limit = 12 if request.url.path.endswith(("/run", "/search")) else 80
+            limit = 12 if request.url.path.endswith(("/run", "/search", "/read")) else 80
             auth.limit(db, f"studio:{request.url.path}:{owner.id}", limit)
+
+    @app.post(PREFIX + "/read", dependencies=[Depends(authorize_owner)])
+    async def read(body: studio_read.Read) -> dict[str, str | bool]:
+        return await studio_read.read(body.url, settings.trusted_origins)
 
     @app.post(PREFIX + "/search", dependencies=[Depends(authorize_owner)])
     async def search(body: studio_search.Search) -> dict[str, Any]:

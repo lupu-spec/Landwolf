@@ -13,7 +13,14 @@ type Lookup = (
   signal: AbortSignal,
 ) => Promise<Source[]>;
 
-// No proxy. Only a user gesture opens a site, directly in the current browser.
+type Extract = {
+  title: string;
+  url: string;
+  text: string;
+  excerpt: string;
+  frame_allowed: boolean;
+};
+// The server independently verifies the site and all redirect targets.
 function destination(input: string) {
   try {
     if (!input || input.length > 4096 || /[\\\s]/.test(input)) return;
@@ -26,8 +33,10 @@ function destination(input: string) {
       url.password ||
       url.port ||
       url.hostname === location.hostname ||
+      /(^|\.)landwolf\.ai$/i.test(url.hostname) ||
+      /@/.test(input.replace(/^https:\/\//i, "").split(/[/?#]/)[0] || "") ||
       !/^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(url.hostname) ||
-      /\.(local|localhost|internal|lan|home)$/i.test(url.hostname)
+      /\.(local|localhost|internal|lan|home|arpa|onion)$/i.test(url.hostname)
     )
       return;
     return url;
@@ -45,6 +54,7 @@ function browserName() {
 export function browserPane(
   check: () => void,
   lookup: Lookup,
+  read: (url: string, signal: AbortSignal) => Promise<Extract>,
   add: (text: string) => boolean,
   attach: (f: File) => boolean,
 ) {
@@ -188,7 +198,100 @@ export function browserPane(
     frame.title = "Website preview";
     frame.referrerPolicy = "no-referrer";
     frame.setAttribute("sandbox", "allow-scripts");
+    const request = new AbortController();
+    pending = request;
+    const reader = el("section", "reader");
+    const body = el("div", "reader-body");
+    let article: Extract | undefined;
+    let blocked = false,
+      chosen = false;
+    const preview = button("Preview", () => {
+      chosen = true;
+      display(false);
+    });
+    const show = button("Reader", () => {
+      chosen = true;
+      display(true);
+    });
+    show.disabled = true;
+    function display(reading: boolean) {
+      reader.hidden = !reading;
+      frame.hidden = reading;
+      preview.setAttribute("aria-pressed", String(!reading));
+      show.setAttribute("aria-pressed", String(reading));
+    }
+    function fallback() {
+      if (pending !== request || chosen) return;
+      blocked = true;
+      if (article) display(true);
+    }
+    const timer = window.setTimeout(fallback, 6000);
+    request.signal.addEventListener("abort", () => window.clearTimeout(timer), {
+      once: true,
+    });
+    frame.onload = () => window.clearTimeout(timer);
+    frame.onerror = fallback;
+    display(false);
     frame.src = item.url;
+    function ask(selection: boolean) {
+      if (!article || pending !== request) return;
+      let text = article.text;
+      if (selection) {
+        const range = body.ownerDocument.getSelection();
+        if (
+          !range ||
+          range.rangeCount !== 1 ||
+          !body.contains(range.getRangeAt(0).commonAncestorContainer) ||
+          !range.toString().trim()
+        ) {
+          pane.note.textContent = "Select text inside Reader first.";
+          return;
+        }
+        text = range.toString().trim();
+      }
+      const url = new URL(article.url);
+      controller.share({
+        title: article.title,
+        url: url.origin + url.pathname,
+        text,
+      });
+    }
+    const selected = button("Ask about selection", () => ask(true));
+    // Keep the text range when a pointer presses the toolbar.
+    selected.onmousedown = (e) => e.preventDefault();
+    reader.append(
+      actions(
+        button("Ask about this page", () => ask(false)),
+        selected,
+      ),
+      body,
+    );
+    void read(item.url, request.signal)
+      .then((data) => {
+        if (pending !== request) return;
+        const final = destination(data.url);
+        if (
+          !final ||
+          !data.text?.trim() ||
+          (final.origin + final.pathname).length > 2048
+        )
+          throw new Error();
+        article = data;
+        reader.prepend(
+          el("h3", "", data.title),
+          el("small", "", final.origin + final.pathname),
+        );
+        body.textContent = data.text;
+        show.disabled = false;
+        if (!data.frame_allowed || blocked) fallback();
+      })
+      .catch(() => {
+        if (pending === request)
+          pane.note.textContent =
+            "Reader unavailable for this page. Try another source or open it in " +
+            name +
+            ".";
+      });
     const external = link("Open in " + name, item.url);
     external.className = "primary";
     external.append(icon("go"));
@@ -207,14 +310,9 @@ export function browserPane(
     view.append(
       source,
       actions(external, cite),
-      el(
-        "small",
-        "",
-        "For signed-in pages or a blocked preview, open the site in " +
-          name +
-          ". The link above stays on the original address.",
-      ),
+      actions(preview, show),
       frame,
+      reader,
     );
   }
   pane.node.addEventListener("paneopen", () => {
@@ -246,14 +344,19 @@ export function browserPane(
         el(
           "p",
           "",
-          "Search the web, enter a site address or open a source from a reply.",
+          "Search or open an HTTPS site. Preview shows the live site when it allows framing.",
         ),
         el(
           "p",
           "",
-          "Choose Open in " +
+          "Reader shows public text. Attach the page or a selection for your next message.",
+        ),
+        el(
+          "p",
+          "",
+          "For a signed-in tab, open in " +
             name +
-            " on a page to use this browser’s signed-in session.",
+            " and connect the optional Drive browser helper.",
         ),
       );
       view.replaceChildren(start);
@@ -287,7 +390,7 @@ export function browserPane(
     privacy.textContent =
       "Search terms go to " +
       (scope.value === "news" ? "Google News" : "Bing") +
-      ". Site addresses open directly.";
+      ". Reader requests public pages through LandWolf without your sign-in.";
   }
   scope.onchange = disclose;
   disclose();

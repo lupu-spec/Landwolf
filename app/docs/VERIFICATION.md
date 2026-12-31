@@ -1,5 +1,15 @@
 # LandWolf verification
 
+## Studio gap wave 2 — Reader (review branch)
+
+Local format, lint, types, frontend units, 60 Studio API cases and the build
+passed. Seven Chromium Studio flows passed on repeat. The first run observed a
+pop-out closing during the Dock click and a test inspecting the second request
+before Send completed. The assertion now waits for completion. Mock HTTPS cases
+cover public DNS pinning and TLS name, redirects and mixed answers, blocked
+addresses, request headers, content and size limits. Browser fixtures check
+selection isolation, inert text and failed reads. No live private sites used.
+
 ## Studio gap wave 1 — Chat (review branch)
 
 Local checks passed through types and frontend units, 25 Studio API cases and

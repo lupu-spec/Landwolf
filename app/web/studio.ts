@@ -674,6 +674,7 @@ const browserTool = browserPane(
     const response = await api("search", { query, scope }, signal, "");
     return (await response.json()).sources;
   },
+  async (url, signal) => (await api("read", { url }, signal, "")).json(),
   (text) => {
     if (task || !current) return false;
     const value = [prompt.value, text].filter(Boolean).join("\n\n");

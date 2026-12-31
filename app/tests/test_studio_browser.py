@@ -373,6 +373,17 @@ def test_studio_panes(browser_server, kind, width):
 
         page.route("**/api/admin/studio/search", index)
         page.route(
+            "**/api/admin/studio/read",
+            lambda r: r.fulfill(
+                json={
+                    "title": "Plat",
+                    "url": "https://maps.example.org/plat",
+                    "text": "Public plat",
+                    "frame_allowed": True,
+                }
+            ),
+        )
+        page.route(
             "https://maps.example.org/**",
             lambda r: r.fulfill(content_type="text/html", body="<p>Map index</p>"),
         )
@@ -516,4 +527,75 @@ def test_live_markdown_and_revisions(browser_server):
         expect(prompt).to_have_value("Original")
         expect(page.locator("#attachments")).to_contain_text("data.txt")
         expect(page.locator("#capacity")).to_contain_text("0 / 100")
+        browser.close()
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_reader_selection_and_page(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        sent = []
+        url = "https://maps.example.org/map"
+        text = "Selected sentence. More text <img src=x>"
+
+        def read(route):
+            assert "x-xfield-key" not in route.request.headers
+            if route.request.post_data_json["url"] != url:
+                route.fulfill(status=502, json={"detail": "Unavailable"})
+                return
+            route.fulfill(
+                json={
+                    "title": "Map",
+                    "text": text,
+                    "url": url + "?private=1",
+                    "frame_allowed": False,
+                }
+            )
+
+        def run(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(body='{"text":"OK"}\n{"done":true}\n')
+
+        page.route("**/api/admin/studio/run", run)
+        page.route("**/api/admin/studio/read", read)
+        page.route(
+            "https://maps.example.org/**",
+            lambda r: r.fulfill(
+                content_type="text/html", headers={"X-Frame-Options": "DENY"}, body="<p>Page</p>"
+            ),
+        )
+        page.locator("#show-browser").click()
+        pane = page.locator("#browser-pane")
+        address = pane.locator(".browse-address input")
+        address.fill(url)
+        address.press("Enter")
+        body = pane.locator(".reader-body")
+        expect(body).to_be_visible()
+        expect(body).to_have_text(text)
+        expect(body.locator("img")).to_have_count(0)
+        ask = pane.get_by_role("button", name="Ask about selection")
+        ask.click()
+        expect(pane.locator(".pane-note")).to_contain_text("Select text")
+        body.evaluate("e=>getSelection().setBaseAndExtent(e.firstChild,0,e.firstChild,18)")
+        ask.click()
+        expect(page.locator("#attachments")).to_contain_text("maps.example.org.json")
+        assert not sent
+        page.locator("#prompt").fill("Summarize")
+        page.locator("#send").click()
+        expect(page.locator(".assistant")).to_contain_text("OK")
+        assert sent[0]["pages"] == [{"title": "Map", "url": url, "snippet": "Selected sentence."}]
+        assert "More text" not in json.dumps(sent) and "private" not in json.dumps(sent)
+        pane.get_by_role("button", name="Ask about this page").click()
+        expect(page.locator(".file-chip")).to_have_count(1)
+        assert len(sent) == 1
+        page.locator("#send").click()
+        expect(page.locator(".assistant")).to_have_count(2)
+        expect(page.locator("#send")).to_have_accessible_name("Send message")
+        assert sent[1]["pages"][0]["snippet"] == text
+        address.fill(url + "2")
+        address.press("Enter")
+        expect(pane.locator(".pane-note")).to_contain_text("Reader unavailable")
+        expect(body).not_to_be_visible()
         browser.close()
