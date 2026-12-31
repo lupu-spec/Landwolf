@@ -80,6 +80,11 @@
           d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"
         />
       </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </symbol>
       <symbol id="i-bulb" viewBox="0 0 24 24">
         <path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4" />
       </symbol>
@@ -110,6 +115,9 @@
         </button>
         <button id="search">
           <svg><use href="#i-search" /></svg>Search chats
+        </button>
+        <button id="documents">
+          <svg><use href="#i-file" /></svg>Documents
         </button>
         <button id="library">
           <svg><use href="#i-models" /></svg>Model library
@@ -143,8 +151,9 @@
         <button id="expand" aria-label="Show sidebar">
           <svg><use href="#i-panel" /></svg>
         </button>
-        <button id="picker" aria-label="Choose model">
-          <span id="model-logo"></span><span id="model-name">Kimi K3.1 Pro</span
+        <button id="picker" title="Choose model">
+          <span id="model-logo" aria-hidden="true"></span
+          ><span id="model-name">Kimi K3.1 Pro</span
           ><svg><use href="#i-chevron" /></svg>
         </button>
         <span id="context"></span>
@@ -156,7 +165,7 @@
         >
           <svg><use href="#i-sliders" /></svg><span>Settings</span>
         </button>
-        <button id="handoff" aria-label="Hand off to ChatGPT or Codex">
+        <button id="handoff" aria-label="Handoff to ChatGPT or Codex">
           <svg><use href="#i-swap" /></svg>Handoff
         </button>
       </header>
@@ -182,11 +191,29 @@
             aria-label="Prompt"
             maxlength="500000"
           ></textarea>
+          <div id="search-box" hidden>
+            <div class="query">
+              <select id="scope" aria-label="Search index">
+                <option value="web">Web</option>
+                <option value="news">News</option>
+              </select>
+              <input
+                id="query"
+                type="search"
+                maxlength="300"
+                autocomplete="off"
+                aria-label="Web search terms"
+                aria-describedby="disclosure"
+                placeholder="Search terms"
+              />
+            </div>
+            <small id="disclosure"></small>
+          </div>
           <div class="toolbar">
             <input type="file" multiple id="file" hidden />
             <button
               id="attach"
-              title="Attach text, code, images or video"
+              title="Attach documents, text, code, images or video"
               aria-label="Attach files"
             >
               <svg><use href="#i-plus" /></svg>
@@ -203,6 +230,15 @@
                 <svg><use href="#i-video" /></svg>Video
               </button>
             </div>
+            <button
+              id="web-search"
+              aria-label="Search the web"
+              aria-pressed="false"
+              aria-controls="search-box"
+              title="Search the web"
+            >
+              <svg><use href="#i-globe" /></svg><span>Web</span>
+            </button>
             <span class="space"></span>
             <button id="send" title="Send message" aria-label="Send message">
               <svg><use href="#i-arrow" /></svg>

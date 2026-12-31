@@ -201,7 +201,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "img-src 'self' data: https:; media-src https: blob:; "
+                "img-src 'self' data: https: blob:; media-src https: blob:; "
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
         elif request.url.path.startswith("/api/"):

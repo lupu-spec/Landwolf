@@ -1,5 +1,20 @@
 import { byId, element as el } from "./dom";
 import { brief, incoming, packet, type Line } from "./studio-handoff";
+import {
+  clearDocuments,
+  documents,
+  editor,
+  fileSize,
+  mediaFile,
+  review,
+} from "./studio-documents";
+import {
+  markdown,
+  references,
+  sourceList,
+  type Source,
+} from "./studio-markdown";
+import { readText } from "./studio-reader";
 import { terrain } from "./studio-terrain";
 import {
   actions,
@@ -28,8 +43,12 @@ type Catalog = {
   source: "offline" | "server" | "tab";
   warning: string;
 };
+type WebSearch = { scope: string; query: string };
 type Message = Line & {
-  names?: string[];
+  draft?: string;
+  originals?: File[];
+  sources?: Source[];
+  search?: WebSearch;
   mediaPrompt?: boolean;
   note?: string;
   job?: { model: string; request_id: string; kind: Kind };
@@ -40,10 +59,14 @@ type Conversation = {
   model: Model;
   draft: string;
   files: File[];
+  search?: WebSearch;
 };
 const prompt = byId<HTMLTextAreaElement>("prompt"),
   send = byId<HTMLButtonElement>("send"),
   file = byId<HTMLInputElement>("file");
+const query = byId<HTMLInputElement>("query"),
+  scope = byId<HTMLSelectElement>("scope"),
+  web = byId<HTMLButtonElement>("web-search");
 const messages = byId("messages"),
   main = document.querySelector("main")!;
 const conversations: Conversation[] = [],
@@ -62,6 +85,7 @@ function clear() {
   csrf = "";
   key = "";
   preferences.clear();
+  clearDocuments();
   conversations.length = 0;
   if (current) {
     current.lines = [];
@@ -120,10 +144,52 @@ async function api(
     );
   return response;
 }
+function searchDisplay() {
+  const chat = current.model.kind === "chat";
+  web.hidden = !chat;
+  const enabled = !!current.search && chat;
+  web.setAttribute("aria-pressed", String(enabled));
+  byId("search-box").hidden = !enabled;
+  scope.value = current.search?.scope || "web";
+  query.value = current.search?.query || "";
+  byId("disclosure").textContent =
+    "Only these terms go to " +
+    (scope.value === "news" ? "Google News" : "Bing") +
+    " for this message.";
+}
+web.onclick = () => {
+  if (task || !current) return;
+  const value = prompt.value.trim();
+  current.search = current.search
+    ? undefined
+    : {
+        scope: "web",
+        query: value.length <= 300 ? value.replace(/\s+/g, " ") : "",
+      };
+  searchDisplay();
+  if (current.search) query.select();
+  else prompt.focus();
+};
+scope.onchange = () => {
+  if (current.search) current.search.scope = scope.value;
+  searchDisplay();
+};
+query.oninput = () => {
+  info("");
+  if (current.search) current.search.query = query.value;
+};
+query.onkeydown = (event) => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    if (!task) void submit();
+  }
+};
 function modelChange(m: Model) {
   current.model = m;
+  searchDisplay();
   byId("model-name").textContent = m.name;
-  byId("model-logo").textContent = m.name[0] || "B";
+  byId("picker").ariaLabel = m.name + " · Choose model";
+  byId("model-logo").dataset.initial = m.name[0] || "B";
   byId("model-logo").classList.toggle("kimi", m.name.startsWith("Kimi"));
   byId("context").textContent = m.context
     ? m.context + " context"
@@ -416,6 +482,12 @@ function search() {
   history(list);
   input.focus();
 }
+function transcript() {
+  return current.lines.map((line) => ({
+    ...line,
+    content: line.content + references(line.sources),
+  }));
+}
 function handoff(mode = "Export") {
   openDialog("Handoff");
   content.append(tabs(["Export", "Import"], mode, handoff));
@@ -426,13 +498,13 @@ function handoff(mode = "Export") {
       "Paste a ChatGPT response, Codex summary, code or patch…";
     const upload = el("input");
     upload.type = "file";
-    upload.accept = ".md,.txt,.json,.diff,.patch,.js,.py,.ts,.html,.css,.csv";
+    upload.accept =
+      ".pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.md,.txt,.json,.diff,.patch,.js,.py,.ts,.html,.css,.csv";
     upload.onchange = async () => {
       try {
         const f = upload.files?.[0];
         if (!f) return;
-        if (f.size > 2000000) throw new Error("File too large.");
-        text.value = incoming(await f.text());
+        text.value = incoming(await readText(f));
       } catch (e) {
         error(e);
       }
@@ -475,7 +547,7 @@ function handoff(mode = "Export") {
   const ask = el("input");
   ask.placeholder = "Optional next step for the recipient";
   function update() {
-    text.value = brief(current.lines, prompt.value, target.value, ask.value);
+    text.value = brief(transcript(), prompt.value, target.value, ask.value);
   }
   update();
   ask.oninput = update;
@@ -487,7 +559,7 @@ function handoff(mode = "Export") {
     el(
       "small",
       "",
-      "Copy or attach the brief in your other chat. Attached text and code are included. Media, result links, key settings and system instructions are excluded. Review before sharing.",
+      "Copy or attach the brief in your other chat. Document text and search citations are included. Media, generated result links, key settings and system instructions are excluded. Review before sharing.",
     ),
     actions(
       button("Copy brief", () => copy(text.value), "primary"),
@@ -495,7 +567,7 @@ function handoff(mode = "Export") {
     ),
     actions(
       button("Save transcript .json", () =>
-        download("conversation.json", packet(current.lines, prompt.value)),
+        download("conversation.json", packet(transcript(), prompt.value)),
       ),
       link("Open " + target.value + " ↗", "https://chatgpt.com/codex"),
     ),
@@ -510,33 +582,83 @@ function handoff(mode = "Export") {
     a.textContent = "Open " + target.value + " ↗";
   };
 }
-function attachments() {
-  const row = byId("attachments");
-  row.replaceChildren();
-  current.files.forEach((f, i) =>
-    row.append(
-      button(
-        f.name + " ×",
-        () => {
-          current.files.splice(i, 1);
-          attachments();
-        },
-        "subtle",
-      ),
-    ),
-  );
-}
-file.onchange = () => {
-  const next = current.files.concat(Array.from(file.files || []));
-  file.value = "";
+function attach(files: File[], replace?: File) {
+  if (!current || task || !files.length) return false;
+  const next = current.files.filter((f) => f !== replace).concat(files);
   if (next.length > 10 || next.reduce((n, f) => n + f.size, 0) > 20000000) {
     info("Attach up to 10 files, 20 MB total.");
-    return;
+    return false;
+  }
+  if (current.model.kind !== "chat" && files.some((f) => !mediaFile(f))) {
+    const model = catalog.models.find((m) => m.kind === "chat");
+    if (!model) {
+      info("Choose a chat model to attach documents.");
+      return false;
+    }
+    modelChange(model);
   }
   current.files = next;
   attachments();
   info("");
+  return true;
+}
+function attachOne(f: File) {
+  return attach([f]);
+}
+function attachments() {
+  const row = byId("attachments");
+  row.replaceChildren();
+  current.files.forEach((f, i) => {
+    const chip = el("div", "file-chip"),
+      open = button("", () => review(f, (edited) => attach([edited], f), true)),
+      remove = button("×", () => {
+        current.files.splice(i, 1);
+        attachments();
+      });
+    open.append(
+      icon("file"),
+      el("span", "", f.name),
+      el("small", "", fileSize(f)),
+    );
+    open.ariaLabel = "Preview " + f.name;
+    remove.ariaLabel = "Remove " + f.name;
+    chip.append(open, remove);
+    row.append(chip);
+  });
+}
+file.onchange = () => {
+  const files = Array.from(file.files || []);
+  file.value = "";
+  if (attach(files) && dialog.open) dialog.close();
 };
+byId("documents").onclick = () =>
+  documents(
+    [...current.files, ...current.lines.flatMap((l) => l.originals || [])],
+    attachOne,
+    () => file.click(),
+    current.files,
+    (f, original) => attach([f], original),
+  );
+document.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+  if (!task && !dialog.open) main.classList.add("dragging");
+});
+document.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget) main.classList.remove("dragging");
+});
+document.addEventListener("drop", (e) => {
+  main.classList.remove("dragging");
+  if (!e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  if (!dialog.open) attach(Array.from(e.dataTransfer.files));
+});
+prompt.addEventListener("paste", (e) => {
+  if (e.clipboardData?.files.length) {
+    e.preventDefault();
+    attach(Array.from(e.clipboardData.files));
+  }
+});
 async function prepare(m: Model, draft: string, files: File[]) {
   let content = draft.trim();
   const data: string[] = [];
@@ -566,11 +688,8 @@ async function prepare(m: Model, draft: string, files: File[]) {
         }),
       );
     } else {
-      if (f.size > 2000000 || m.kind !== "chat")
-        throw new Error("Use a small text or source file in Chat mode.");
-      const text = await f.text();
-      if (/[\uFFFD]/.test(text) || text.includes(String.fromCharCode(0)))
-        throw new Error("Attach UTF-8 text or source code.");
+      if (m.kind !== "chat") throw new Error("Choose Chat to read documents.");
+      const text = await readText(f);
       content += "\n\nFile " + f.name + "\n" + text;
     }
   }
@@ -582,35 +701,40 @@ async function prepare(m: Model, draft: string, files: File[]) {
     role: "user" as const,
     content: content || "Analyze the attached file.",
     files: data,
-    names: files.map((f) => f.name),
+    originals: files,
+    draft,
   };
 }
 function scroll() {
   messages.scrollTop = messages.scrollHeight;
 }
-function answer(node: HTMLElement, text: string) {
-  const chunks = text.split("```");
-  chunks.forEach((part, i) => {
-    if (!(i % 2)) node.append(document.createTextNode(part));
-    else {
-      const code = part.replace(/^[a-zA-Z0-9+#.-]*\n/, "");
-      node.append(
-        el("pre", "", code),
-        button("Copy code", () => copy(code)),
-      );
-    }
-  });
+function fork(index: number, retry: boolean) {
+  if (task) return;
+  const input = current.lines[index];
+  if (!input || input.role !== "user") return;
+  const next: Conversation = {
+    lines: current.lines.slice(0, index),
+    files: [...(input.originals || [])],
+    draft: input.draft ?? input.content,
+    model: current.model,
+    search: input.search && { ...input.search },
+  };
+  activate(next);
+  prompt.focus();
+  if (retry) void submit();
 }
 function render() {
   const active = Boolean(current.lines.length);
   main.classList.toggle("started", active);
   messages.hidden = !active;
   messages.replaceChildren();
-  for (const line of current.lines) {
+  for (const [index, line] of current.lines.entries()) {
     const item = el("article", line.role);
     if (line.role === "assistant") {
       item.append(el("b", "", line.model));
-      if (line.content) answer(item, line.content);
+      if (line.content) item.append(markdown(line.content, line.sources));
+      if (line.sources?.length)
+        item.append(sourceList(line.sources, line.search?.query || "Web"));
       if (line.job) {
         for (const url of line.links || []) {
           const preview = line.job.kind === "image" ? el("img") : el("video");
@@ -622,18 +746,42 @@ function render() {
         if (!task)
           item.append(button("Refresh result", () => resume(line), "subtle"));
       }
-      if (line.note) item.append(el("small", "", line.note));
-      if (line.content)
-        item.append(
-          button("Copy", () => copy(line.content)),
+      if (line.note) item.append(el("small", "run-status", line.note));
+      if (line.content) {
+        const text = line.content + references(line.sources);
+        const row = actions(
+          button("Copy", () => copy(text)),
+          button("Document", () => editor("Response", text, attachOne)),
           button("Handoff", () => handoff()),
         );
+        if (!line.job)
+          row.append(button("Retry in new chat", () => fork(index - 1, true)));
+        item.append(row);
+      }
     } else {
-      item.textContent = line.content;
-      if (line.names?.length)
-        item.append(el("small", "", line.names.join(" · ")));
+      item.textContent = line.draft ?? line.content;
+      if (line.search)
+        item.append(
+          el(
+            "small",
+            "",
+            (line.search.scope === "news" ? "News" : "Web") +
+              " · " +
+              line.search.query,
+          ),
+        );
+      for (const original of line.originals || []) {
+        const open = button(
+          original.name,
+          () => review(original, attachOne),
+          "attachment-link",
+        );
+        open.prepend(icon("file"));
+        item.append(open);
+      }
       item.append(
         el("br"),
+        button("Edit in new chat", () => fork(index, false)),
         button("Reuse text", () => {
           prompt.value = line.content;
           resize();
@@ -647,7 +795,7 @@ function render() {
 }
 function busy(controller?: AbortController) {
   task = controller;
-  prompt.readOnly = Boolean(task);
+  prompt.readOnly = query.readOnly = scope.disabled = Boolean(task);
   send.classList.toggle("busy", Boolean(task));
   send.ariaLabel = send.title = task ? "Stop generation" : "Send message";
   for (const node of document.querySelectorAll<HTMLButtonElement>(
@@ -672,12 +820,18 @@ async function stream(response: Response, line: Message) {
     for (const row of rows) {
       const part = JSON.parse(row);
       if (part.error) throw new Error(part.error);
+      if (part.sources) {
+        line.sources = part.sources;
+        if (line.note) line.note = quips[0];
+        const status = messages.lastElementChild!.querySelector(".run-status");
+        if (status) status.textContent = line.note || "";
+      }
       if (part.text) {
         const follow =
           messages.scrollHeight - messages.scrollTop - messages.clientHeight <
           90;
         if (!line.content)
-          messages.lastElementChild!.querySelector("small")?.remove();
+          messages.lastElementChild!.querySelector(".run-status")?.remove();
         line.content += part.text;
         target.append(document.createTextNode(part.text));
         if (follow) scroll();
@@ -694,7 +848,7 @@ async function stream(response: Response, line: Message) {
     }
   }
   if (!done) throw new Error("The response ended early.");
-  if (line.note === "Waiting for XField…") line.note = "";
+  if (line.note && quips.includes(line.note)) line.note = "";
 }
 async function poll(line: Message, signal: AbortSignal) {
   const job = line.job!;
@@ -719,7 +873,9 @@ async function poll(line: Message, signal: AbortSignal) {
       return;
     }
     line.note =
-      result.status === "IN_QUEUE" ? "Queued…" : "Generating " + job.kind + "…";
+      result.status === "IN_QUEUE"
+        ? "Waiting for a spot in the pack…"
+        : "Generating " + job.kind + "…";
     render();
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
@@ -728,7 +884,7 @@ async function poll(line: Message, signal: AbortSignal) {
 async function failure(line: Message, e: unknown, signal: AbortSignal) {
   line.note = e instanceof Error ? e.message : "Request failed.";
   if (signal.aborted) {
-    line.note = "Stopped locally. Check XField for usage.";
+    line.note = "Stopped locally. Check usage before retrying.";
     if (line.job) {
       const { model, request_id } = line.job;
       try {
@@ -753,6 +909,18 @@ async function resume(line: Message) {
     render();
   }
 }
+const quips = [
+  "Sniffing out the details…",
+  "Romulus found a lead. Remus found a stick…",
+  "Cross-checking the paw prints…",
+  "Asking the pack for a second sniff…",
+  "Checking the fine print. With a nose print…",
+];
+const tracking = [
+  "Sniffing out sources…",
+  "Checking the web for fresh tracks…",
+  "Checking one last lead. Probably a squirrel…",
+];
 async function submit() {
   if (task) {
     task.abort();
@@ -762,7 +930,17 @@ async function submit() {
     connect();
     return;
   }
-  if (!prompt.value.trim() && !current.files.length) {
+  const search = current.model.kind === "chat" ? current.search : undefined;
+  if (search && !search.query.trim()) {
+    const value = prompt.value.trim();
+    if (value && value.length <= 300) {
+      query.value = search.query = value.replace(/\s+/g, " ");
+      info("Review the search terms above, then send again.");
+    } else info("Enter the public search terms to use for this message.");
+    query.focus();
+    return;
+  }
+  if (!prompt.value.trim() && !current.files.length && !search) {
     prompt.focus();
     info("Enter a prompt or attach a file.");
     return;
@@ -775,12 +953,20 @@ async function submit() {
     role: "assistant",
     model: m.name,
     content: "",
-    note: "Waiting for XField…",
+    note: search ? tracking[0] : quips[0],
+    search,
   };
+  let ticker: number | undefined;
   try {
     info("");
     busy(controller);
-    const input = await prepare(m, draft, files);
+    if (files.length) info("Reading attachments in this tab…");
+    const input = await prepare(
+      m,
+      draft.trim() ? draft : search?.query || draft,
+      files,
+    );
+    info("");
     if (m.kind !== "chat" && !draft.trim())
       throw new Error("Describe the image or video first.");
     if (controller.signal.aborted) return;
@@ -796,10 +982,11 @@ async function submit() {
     const body = {
       model: m.id,
       ...select(m),
-      messages: lines.map(({ role, content, files }) => ({
-        role,
-        content,
-        files,
+      search,
+      messages: lines.map((entry: Message) => ({
+        role: entry.role,
+        content: entry.content + references(entry.sources),
+        files: entry.files,
       })),
     };
     if (lines.length > 100 || new Blob([JSON.stringify(body)]).size > 29000000)
@@ -813,7 +1000,10 @@ async function submit() {
     }
     if (current.lines.length >= 100)
       throw new Error("Start a new chat to continue.");
-    current.lines.push({ ...input, mediaPrompt: m.kind !== "chat" }, line);
+    current.lines.push(
+      { ...input, search, mediaPrompt: m.kind !== "chat" },
+      line,
+    );
     prompt.value = "";
     resize();
     current.files = [];
@@ -821,6 +1011,14 @@ async function submit() {
     history();
     render();
     busy(controller);
+    let beat = 0;
+    ticker = window.setInterval(() => {
+      if (line.content || line.job) return;
+      const words = search && !line.sources ? tracking : quips;
+      line.note = words[++beat % words.length];
+      const pending = messages.lastElementChild?.querySelector(".run-status");
+      if (pending) pending.textContent = line.note || "";
+    }, 3700);
     const response = await api("run", body, controller.signal);
     if (m.kind === "chat") await stream(response, line);
     else {
@@ -844,6 +1042,11 @@ async function submit() {
       }
     } else error(e);
   } finally {
+    window.clearInterval(ticker);
+    if (search && current.lines.includes(line)) {
+      current.search = undefined;
+      searchDisplay();
+    }
     busy();
     render();
   }
