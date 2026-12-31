@@ -1,0 +1,41 @@
+:root {
+  background: #0e1118;
+  color: #f2f5fb;
+  font: 14px/1.5 system-ui;
+}
+body {
+  width: 304px;
+  padding: 16px;
+  margin: 0;
+}
+img {
+  width: 130px;
+  filter: invert(1);
+}
+h1 {
+  font-size: 18px;
+  margin: 10px 0 4px;
+}
+strong {
+  color: #adcbfa;
+  overflow-wrap: anywhere;
+}
+p {
+  color: #c4cede;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #2363c9;
+  color: white;
+  border: 0;
+}
+#stop {
+  background: #232b37;
+}
+#status {
+  font-size: 13px;
+  margin-bottom: 0;
+}

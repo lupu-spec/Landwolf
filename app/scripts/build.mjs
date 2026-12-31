@@ -1,5 +1,6 @@
 import { build } from "esbuild";
-import { copyFile, cp, mkdir } from "node:fs/promises";
+import { zipSync } from "fflate";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 const output = "landwolf/static";
 await mkdir(`${output}/assets`, { recursive: true });
 await build({
@@ -65,5 +66,36 @@ for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
 await copyFile(
   "node_modules/pdfjs-dist/LICENSE",
   output + "/assets/pdfjs-LICENSE.txt",
+);
+const companion = {};
+for (const file of [
+  "manifest.json",
+  "connect.html",
+  "connect.css",
+  "connect.js",
+  "bridge.js",
+  "worker.js",
+]) {
+  companion[file] = await readFile("web/companion/" + file);
+}
+companion["landwolf-logo.webp"] = await readFile(
+  "web/assets/landwolf-logo.webp",
+);
+await writeFile(
+  output + "/assets/landwolf-browser.zip",
+  zipSync(companion, { mtime: new Date(2020, 0, 1) }),
+);
+// Safari packaging requires a Mac, Xcode and signing. Ship the converter input separately.
+const safari = JSON.parse(companion["manifest.json"].toString("utf8"));
+safari.background = { scripts: ["worker.js"], persistent: false };
+await writeFile(
+  output + "/assets/landwolf-safari-source.zip",
+  zipSync(
+    {
+      ...companion,
+      "manifest.json": Buffer.from(JSON.stringify(safari, null, 2)),
+    },
+    { mtime: new Date(2020, 0, 1) },
+  ),
 );
 console.log("LandWolf browser bundle built");

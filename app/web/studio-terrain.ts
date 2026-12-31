@@ -97,5 +97,9 @@ export function terrain(canvas: HTMLCanvasElement) {
     }
   }
   draw(ctx);
-  new ResizeObserver(() => draw(ctx)).observe(canvas);
+  let frame = 0;
+  new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => draw(ctx));
+  }).observe(canvas);
 }

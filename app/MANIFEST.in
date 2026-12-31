@@ -5,3 +5,4 @@ recursive-include docs *.md *.png *.json
 include AGENTS.md Dockerfile requirements.lock uv.lock package.json package-lock.json
 include tsconfig.json eslint.config.js
 recursive-include web/assets/meals *.js *.txt
+recursive-include web/companion *.js *.json

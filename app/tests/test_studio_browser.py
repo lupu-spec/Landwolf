@@ -211,7 +211,10 @@ def test_studio_web_and_documents(browser_server, kind, width):
             page.locator("#file").set_input_files(
                 {"name": name, "mimeType": "application/octet-stream", "buffer": data}
             )
-            page.get_by_role("button", name="Preview " + name, exact=True).click()
+            size = f"{max(1, (len(data) + 999) // 1000)} KB"
+            button = page.get_by_role("button", name=f"Preview {name} {size}", exact=True)
+            expect(button.locator("small")).to_have_text(size)
+            button.click()
 
         examples = [
             (
@@ -305,5 +308,110 @@ def test_studio_web_and_documents(browser_server, kind, width):
         expect(page.locator("#send")).to_have_accessible_name("Send message")
         assert "search" not in sent[-1]
         assert "Private brief" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
+        assert not errors
+        browser.close()
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+@pytest.mark.parametrize("kind,width", [("chromium", 1440), ("webkit", 390)])
+def test_studio_panes(browser_server, kind, width):
+    origin, _ = browser_server
+    with sync_playwright() as pw:
+        browser = getattr(pw, kind).launch()
+        page = browser.new_page(viewport={"width": width, "height": 880})
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.goto(origin + "/studio")
+        page.locator("#email").fill("owner-fixture@example.com")
+        page.locator("#password").fill("Test-only passphrase 847!")
+        page.locator("#auth-submit").click()
+        expect(page.locator("#context")).to_have_text("1M context")
+        page.locator("#show-files").click()
+        pane = page.locator("#files-pane")
+        expect(pane).to_be_visible()
+        if width > 880:
+            before = pane.evaluate("e=>e.offsetWidth")
+            pane.get_by_role("separator").press("ArrowLeft")
+            assert pane.evaluate("e=>e.offsetWidth") > before
+        pane.get_by_role("button", name="New document").click()
+        pane.get_by_label("Document text").fill("Review the easement.")
+        with page.expect_popup() as event:
+            pane.get_by_role("button", name="Pop out Files").click()
+        other = event.value
+        expect(other.get_by_label("Document text")).to_have_value("Review the easement.")
+        assert other.evaluate("window.opener===null")
+        expect(other.locator(".studio-pane")).to_have_css("display", "flex")
+        other.get_by_label("Document text").fill("Check frontage.")
+        page.locator("#show-browser").click()
+        expect(page.locator("#browser-pane")).to_be_visible()
+        other.get_by_role("button", name="Dock Files").click()
+        expect(pane.get_by_label("Document text")).to_have_value("Check frontage.")
+        pane.get_by_role("button", name="Attach to chat").click()
+        expect(pane).to_contain_text("Untitled.md")
+        pane.get_by_role("button", name="Close Files").click()
+        expect(page.locator("#attachments")).to_contain_text("Untitled.md")
+        page.locator("#show-browser").click()
+        panel = page.locator("#browser-pane")
+        address = panel.locator(".browse-address input")
+        calls = []
+
+        def index(route):
+            calls.append(route.request.post_data_json)
+            assert "x-xfield-key" not in route.request.headers
+            route.fulfill(
+                json={
+                    "sources": [
+                        {
+                            "title": "County plat",
+                            "url": "https://maps.example.org/plat",
+                            "date": "",
+                            "snippet": "Recorded plat",
+                        }
+                    ]
+                }
+            )
+
+        page.route("**/api/admin/studio/search", index)
+        page.route(
+            "https://maps.example.org/**",
+            lambda r: r.fulfill(content_type="text/html", body="<p>Map index</p>"),
+        )
+        for value in (
+            "javascript:alert(1)",
+            "https://user@maps.example.org",
+            "http://localhost:8080",
+            "127.0.0.1",
+        ):
+            address.fill(value)
+            address.press("Enter")
+            expect(panel.locator(".pane-note")).to_contain_text("public HTTPS")
+        assert not calls
+        address.fill("county plats")
+        address.press("Enter")
+        panel.get_by_role("button", name="County plat", exact=True).click()
+        frame = panel.locator("iframe")
+        expect(frame).to_have_attribute("sandbox", "allow-scripts")
+        expect(frame).to_have_attribute("referrerpolicy", "no-referrer")
+        expect(frame).to_have_attribute("src", "https://maps.example.org/plat")
+        assert calls == [{"query": "county plats", "scope": "web"}]
+        expect(panel.locator("a.primary")).to_have_attribute("rel", "noopener noreferrer")
+        panel.get_by_role("button", name="Back", exact=True).click()
+        expect(panel).to_contain_text("Recorded plat")
+        with page.expect_popup() as second:
+            panel.get_by_role("button", name="Pop out Browser").click()
+        pop = second.value
+        pop.get_by_role("button", name="Add to chat", exact=True).click()
+        expect(page.locator("#prompt")).to_have_value(
+            "County plat\nRecorded plat\nhttps://maps.example.org/plat"
+        )
+        pop.get_by_role("button", name="Dock Browser").click()
+        panel.locator(".drive-panel>summary").click()
+        panel.get_by_label("Page text to share").fill("Reviewed page text")
+        panel.get_by_role("button", name="Use in chat", exact=True).click()
+        expect(page.locator("#attachments")).to_contain_text("Browser.json")
+        assert not page.evaluate(
+            "JSON.stringify([localStorage,sessionStorage]).includes('Reviewed page text')"
+        )
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not errors
         browser.close()

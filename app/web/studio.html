@@ -159,6 +159,22 @@
         <span id="context"></span>
         <span class="space"></span>
         <button
+          id="show-files"
+          title="Files"
+          aria-label="Files"
+          aria-expanded="false"
+        >
+          <svg><use href="#i-file" /></svg><span>Files</span>
+        </button>
+        <button
+          id="show-browser"
+          title="Browser"
+          aria-label="Browser"
+          aria-expanded="false"
+        >
+          <svg><use href="#i-globe" /></svg><span>Browser</span>
+        </button>
+        <button
           id="controls"
           title="Model settings"
           aria-label="Model settings"
@@ -166,7 +182,7 @@
           <svg><use href="#i-sliders" /></svg><span>Settings</span>
         </button>
         <button id="handoff" aria-label="Handoff to ChatGPT or Codex">
-          <svg><use href="#i-swap" /></svg>Handoff
+          <svg><use href="#i-swap" /></svg><span>Handoff</span>
         </button>
       </header>
       <canvas id="terrain" aria-hidden="true"></canvas>

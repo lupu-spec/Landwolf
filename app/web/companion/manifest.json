@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "LandWolf Browser",
+  "description": "Connect a single tab to your LandWolf AI Studio chat. Review visible text and approve browser actions.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://landwolf.ai/*"],
+  "action": {
+    "default_popup": "connect.html",
+    "default_title": "Connect this tab to LandWolf"
+  },
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    { "matches": ["https://landwolf.ai/studio"], "js": ["bridge.js"] }
+  ]
+}
