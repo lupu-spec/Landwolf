@@ -6,7 +6,7 @@
   "scripts": {
     "format:check": "prettier --check web tests/*.test.mjs scripts/build.mjs package.json tsconfig.json eslint.config.js",
     "format": "prettier --write web tests/*.test.mjs scripts/build.mjs package.json tsconfig.json eslint.config.js",
-    "lint": "eslint web/*.ts tests/*.test.mjs scripts/build.mjs",
+    "lint": "eslint web/*.ts web/companion/*.js tests/*.test.mjs scripts/build.mjs",
     "test:unit": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",

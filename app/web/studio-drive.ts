@@ -1,0 +1,455 @@
+import { element as el } from "./dom";
+import type { Pane } from "./studio-pane";
+import { actions, button } from "./studio-ui";
+
+type Control = {
+  id: number;
+  kind: "fill" | "click";
+  label: string;
+  path: string;
+};
+type Page = {
+  url: string;
+  title: string;
+  text: string;
+  selection: string;
+  items: Control[];
+};
+type Plan = {
+  action: string;
+  id?: number;
+  direction?: string;
+  text?: string;
+  url?: string;
+  query?: string;
+};
+type BrowserContext = {
+  page?: Page;
+  url: string;
+  title: string;
+  snippet: string;
+};
+const contexts = new WeakMap<File, BrowserContext>();
+
+export function browserData(files: File[]) {
+  const active = files.flatMap((f) => contexts.get(f) || []);
+  if (!active.length) return {};
+  return {
+    browser: true,
+    pages: active
+      .filter((v) => v.url)
+      .map((v) => ({ title: v.title, url: v.url, snippet: v.snippet })),
+  };
+}
+function planFrom(reply: string): Plan | undefined {
+  const raw = reply.match(
+    /(?:^|\n)```(?:landwolf|json)\s*\n(\{[^\n]{1,1500}\})\s*\n```\s*$/,
+  )?.[1];
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    if (typeof data.action === "string") return data;
+  } catch {
+    /* Keep malformed suggestions as ordinary text. */
+  }
+}
+function valid(page: Page) {
+  if (
+    !page ||
+    typeof page.url !== "string" ||
+    !/^https:\/\//.test(page.url) ||
+    page.url.length > 2048
+  )
+    return false;
+  try {
+    const url = new URL(page.url);
+    if (url.username || url.password || url.search || url.hash) return false;
+  } catch {
+    return false;
+  }
+  return (
+    typeof page.title === "string" &&
+    page.title.length <= 160 &&
+    typeof page.text === "string" &&
+    page.text.length <= 12000 &&
+    typeof page.selection === "string" &&
+    page.selection.length <= 12000 &&
+    Array.isArray(page.items) &&
+    page.items.length <= 40 &&
+    page.items.every(
+      (v, i) =>
+        v?.id === i + 1 &&
+        (v.kind === "click" || v.kind === "fill") &&
+        typeof v.label === "string" &&
+        v.label.length <= 100 &&
+        typeof v.path === "string" &&
+        v.path.length <= 160,
+    )
+  );
+}
+export function drive(
+  pane: Pane,
+  attach: (file: File) => boolean,
+  context: () => { title: string; url: string; text: string },
+  destination: (raw: string) => URL | undefined,
+  open: (url: string) => void,
+  search: (query: string) => void,
+) {
+  const panel = el("details", "drive-panel"),
+    summary = el("summary", "", "Drive browser");
+  const status = el("strong", "page-origin"),
+    notes = el("textarea"),
+    targets = el("details", "page-controls");
+  const connection = el("div", "connection-tools");
+  let page: Page | undefined;
+  let step = 0;
+  let timeout = 0;
+  let follow: ((file: File) => boolean) | undefined;
+  let requestId = "";
+  let targetOrigin = "";
+  const notice = (s: string) => (pane.note.textContent = s);
+  const helper = el("a", "", "Download browser helper");
+  helper.href = new URL("/assets/landwolf-browser.zip", location.href).href;
+  helper.download = "landwolf-browser.zip";
+  const safari = el("a", "", "Safari extension source");
+  safari.href = new URL(
+    "/assets/landwolf-safari-source.zip",
+    location.href,
+  ).href;
+  safari.download = "landwolf-safari-source.zip";
+  const help = el("details", "drive-help");
+  help.append(
+    el("summary", "", "Connect a signed-in tab"),
+    el(
+      "p",
+      "",
+      "On desktop Chrome or Edge, unzip the helper, open Extensions, enable Developer mode and choose Load unpacked. Select the extracted folder. Reload Studio, then use LandWolf Browser on the site you want to connect. Keep one Studio tab in this window.",
+    ),
+    helper,
+    el(
+      "p",
+      "",
+      "In Safari, paste selected text below or drop it here. Direct tab control requires packaging the Safari source with Xcode on a Mac.",
+    ),
+    safari,
+  );
+  notes.rows = 5;
+  notes.ariaLabel = "Page text to share";
+  notes.maxLength = 30000;
+  notes.placeholder = "Paste or drop selected page text here…";
+  function capture() {
+    const active = context();
+    const title = page
+      ? page.title || new URL(page.url).hostname
+      : active.title || "Browser";
+    const url = page?.url || active.url;
+    const text = notes.value.trim();
+    const controls = page?.items || [];
+    const data = JSON.stringify(
+      { title, url, text, connected: !!page, controls },
+      null,
+      2,
+    );
+    const file = new File(
+      [data],
+      (url ? new URL(url).hostname : "Browser") + ".json",
+      { type: "application/json" },
+    );
+    contexts.set(file, {
+      page,
+      title: title.slice(0, 200),
+      url,
+      snippet: text.slice(0, 550),
+    });
+    return file;
+  }
+  const send = button(
+    "Use in chat",
+    () => {
+      if (timeout) {
+        notice("Wait for the updated view before sharing it.");
+        return;
+      }
+      const file = capture();
+      if (attach(file)) {
+        notice("Browser context attached. Enter your instructions in chat.");
+        if (!page) notes.value = "";
+        if (
+          matchMedia("(max-width: 879px)").matches &&
+          pane.node.ownerDocument === document
+        )
+          pane.hide();
+        document.getElementById("prompt")?.focus();
+      } else notice("Finish the reply or check your attachment limit.");
+    },
+    "primary",
+  );
+  function refresh() {
+    status.textContent = page?.url || context().url || "Browser pane";
+    connection.replaceChildren();
+    targets.replaceChildren();
+    targets.hidden = !page?.items.length;
+    if (page) {
+      const controls = page.items;
+      targets.append(el("summary", "", controls.length + " controls included"));
+      for (const c of controls)
+        targets.append(
+          el("div", "", c.id + " · " + c.kind + " · " + c.label + " " + c.path),
+        );
+      connection.append(
+        button("Read tab", () => request({ action: "read" }), "subtle"),
+        button("Disconnect", () => {
+          disconnect();
+          notice("Tab disconnected.");
+        }),
+      );
+      if (page.selection)
+        connection.append(
+          button("Selection only", () => {
+            notes.value = page?.selection || "";
+          }),
+        );
+    }
+    summary.textContent = page ? "Drive browser · Connected" : "Drive browser";
+  }
+  function disconnect() {
+    if (page)
+      document.dispatchEvent(
+        new CustomEvent("landwolf-drive", {
+          detail: JSON.stringify({ action: "stop" }),
+        }),
+      );
+    reset();
+  }
+  function reset() {
+    step++;
+    follow = undefined;
+    requestId = "";
+    targetOrigin = "";
+    clearTimeout(timeout);
+    timeout = 0;
+    page = undefined;
+    notes.value = "";
+    refresh();
+  }
+  function request(action: Plan) {
+    if (timeout) return;
+    step++;
+    requestId = crypto.randomUUID();
+    targetOrigin = page ? new URL(page.url).origin : "";
+    notice("Following the trail…");
+    timeout = window.setTimeout(() => {
+      reset();
+      notice("The tab did not respond. Reconnect to review it.");
+    }, 12000);
+    document.dispatchEvent(
+      new CustomEvent("landwolf-drive", {
+        detail: JSON.stringify({ ...action, requestId }),
+      }),
+    );
+  }
+  function receive(event: Event) {
+    if (
+      !(event instanceof CustomEvent) ||
+      typeof event.detail !== "string" ||
+      event.detail.length > 200000
+    )
+      return;
+    let data;
+    try {
+      data = JSON.parse(event.detail);
+    } catch {
+      return;
+    }
+    if (data?.type === "end" || data?.error) {
+      reset();
+      notice(
+        data.error
+          ? "Page changed or unavailable. Reconnect to check the result."
+          : "Tab disconnected.",
+      );
+      return;
+    }
+    if (data?.type !== "page" || !valid(data.page)) return;
+    if (data.requestId && data.requestId !== requestId) return;
+    const resume =
+      follow &&
+      requestId &&
+      requestId === data.requestId &&
+      targetOrigin === new URL(data.page.url).origin
+        ? follow
+        : undefined;
+    reset();
+    const snapshot: Page = data.page;
+    page = snapshot;
+    notes.value = snapshot.selection || snapshot.text;
+    panel.open = true;
+    refresh();
+    pane.show();
+    pane.body.scrollTop = 0;
+    if (resume && resume(capture())) {
+      notice("Updated view sent to chat. Further actions require approval.");
+    } else notice("Review the text and controls before adding them to chat.");
+  }
+  document.addEventListener("landwolf-tab", receive);
+  panel.ontoggle = () => {
+    if (panel.open) {
+      refresh();
+      if (!page && !notes.value) notes.value = context().text.slice(0, 30000);
+    }
+  };
+  panel.append(
+    summary,
+    status,
+    connection,
+    help,
+    notes,
+    targets,
+    el(
+      "small",
+      "",
+      "Use in chat attaches this text, page address and listed controls. The model sees them on Send. Review each proposed action before it runs.",
+    ),
+    actions(
+      send,
+      button("Clear text", () => {
+        notes.value = "";
+      }),
+    ),
+  );
+  pane.body.append(panel);
+  refresh();
+  function proposal(
+    reply: string,
+    files: File[],
+    model: string,
+    continueChat: (file: File) => boolean,
+  ) {
+    const plan = planFrom(reply);
+    const records = files.flatMap((f) => contexts.get(f) || []);
+    if (!plan || !records.length) return;
+    const revision = step;
+    let label = "";
+    let run: (() => void) | undefined;
+    if (
+      plan.action === "open" &&
+      typeof plan.url === "string" &&
+      /^https:\/\//i.test(plan.url)
+    ) {
+      const target = destination(plan.url);
+      if (target) {
+        label = "Open in Browser · " + target.href;
+        run = () => open(target.href);
+      }
+    } else if (
+      plan.action === "search" &&
+      typeof plan.query === "string" &&
+      plan.query.trim() &&
+      plan.query.length <= 300
+    ) {
+      const terms = plan.query;
+      label = "Search Bing for “" + terms + "”";
+      run = () => search(terms);
+    } else if (page && records.some((x) => x.page === page)) {
+      const url = page.url;
+      if (
+        plan.action === "scroll" &&
+        (plan.direction === "up" || plan.direction === "down")
+      ) {
+        const direction = plan.direction;
+        label = "Scroll " + direction + " · " + url;
+        run = () => request({ action: "scroll", direction, url });
+      } else if (Number.isInteger(plan.id)) {
+        const item = page.items.find(
+          (i) => i.id === plan.id && i.kind === plan.action,
+        );
+        if (
+          item &&
+          (item.kind === "click" ||
+            (typeof plan.text === "string" &&
+              plan.text.length <= 240 &&
+              !/[\r\n]/.test(plan.text)))
+        ) {
+          label =
+            (item.kind === "click"
+              ? "Click “" + item.label + "”"
+              : "Fill “" + item.label + "” with “" + plan.text + "”") +
+            " · " +
+            url +
+            " " +
+            item.path;
+          run = () =>
+            request({
+              ...item,
+              action: item.kind,
+              url,
+              text: item.kind === "fill" ? plan.text : undefined,
+            });
+        }
+      }
+    }
+    if (!run) return;
+    const card = el("div", "drive-step");
+    const approve = button("Approve step", () => {}, "primary");
+    const resume = button("Approve and continue", () => {}, "subtle");
+    const canContinue =
+      !!page && ["click", "fill", "scroll"].includes(plan.action);
+    approve.onclick = resume.onclick = (e: MouseEvent) => {
+      if (!e.isTrusted) return;
+      if (revision !== step || timeout) {
+        card.textContent = "The page changed. Share a fresh view to continue.";
+        return;
+      }
+      step++;
+      files.forEach((file) => contexts.delete(file));
+      if (e.currentTarget === resume && canContinue) follow = continueChat;
+      card.textContent = follow
+        ? "Waiting for an updated view…"
+        : "Review the result in Browser before continuing.";
+      pane.show();
+      run();
+    };
+    card.append(
+      el("strong", "", "Browser action"),
+      el("p", "", label),
+      actions(
+        approve,
+        ...(canContinue ? [resume] : []),
+        button("Dismiss", () => {
+          step++;
+          files.forEach((file) => contexts.delete(file));
+          card.remove();
+        }),
+      ),
+    );
+    if (canContinue)
+      card.append(
+        el(
+          "small",
+          "",
+          "Approve and continue sends the next visible text and controls to " +
+            model +
+            " for one more reply.",
+        ),
+      );
+    return card;
+  }
+  return {
+    proposal,
+    changed() {
+      if (!page) {
+        notes.value = panel.open ? context().text.slice(0, 30000) : "";
+        refresh();
+      }
+    },
+    reset() {
+      if (page) disconnect();
+      else reset();
+      panel.open = false;
+    },
+    clear() {
+      document.removeEventListener("landwolf-tab", receive);
+      disconnect();
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { element as el } from "./dom";
+import { Pane } from "./studio-pane";
 import { markdown } from "./studio-markdown";
 import {
   actions,
@@ -9,7 +10,8 @@ import {
   dialog,
   download,
   error,
-  info,
+  info as dialogInfo,
+  icon,
   openDialog,
   tabs,
 } from "./studio-ui";
@@ -81,14 +83,21 @@ export function fileSize(file: File) {
     ? Math.max(1, Math.ceil(file.size / 1000)) + " KB"
     : (file.size / 1000000).toFixed(1) + " MB";
 }
+type EditorTarget = {
+  host: HTMLElement;
+  note: (text: string) => void;
+  done: () => void;
+};
 export function editor(
   title: string,
   initial: string,
   attach: (file: File) => boolean,
   original?: File,
   replace = false,
+  target?: EditorTarget,
 ) {
-  openDialog("Document");
+  const info = target?.note || dialogInfo;
+  if (!target) openDialog("Document");
   const root = el("section", "editor"),
     name = el("input"),
     body = el("textarea"),
@@ -147,12 +156,16 @@ export function editor(
       if (index >= 0) drafts.splice(index, 1, draft);
       else drafts.unshift(draft);
       original = draft;
+      if (target) {
+        name.defaultValue = name.value;
+        body.defaultValue = body.value;
+      }
       info("Saved to Documents in this tab until you leave.");
       return;
     }
     if (format.value === "pdf") {
       switchView("Preview");
-      window.print();
+      root.ownerDocument.defaultView?.print();
     } else if (format.value === "docx")
       download(base + ".docx", documentFile(text));
     else download(base + "." + format.value, text);
@@ -165,7 +178,11 @@ export function editor(
       const file = new File([body.value], filename() + ".md", {
         type: "text/markdown",
       });
-      if (attach(file)) dialog.close();
+      if (attach(file)) {
+        if (target) target.done();
+        else dialog.close();
+      } else if (target)
+        info("Finish the reply or check the attachment limits.");
     },
     "primary",
   );
@@ -189,7 +206,7 @@ export function editor(
           : "Only extracted text is attached. Check tables, dates and skipped images before sending.",
       ),
     );
-  content.append(root);
+  (target?.host || content).append(root);
   if (!initial) body.focus();
 }
 export async function review(
@@ -228,72 +245,208 @@ export async function review(
   }
 }
 
-export function documents(
-  files: File[],
-  attach: (file: File) => boolean,
-  choose: () => void,
-  pending: File[],
-  replace: (f: File, original: File) => boolean,
+type FileSet = {
+  pending: File[];
+  sent: File[];
+  replies: File[];
+};
+export function filesPane(
+  check: () => void,
+  files: () => FileSet,
+  attach: (list: File[], original?: File) => boolean,
 ) {
-  openDialog("Documents");
-  content.append(
-    actions(
-      button("New document", () => editor("Untitled", "", attach), "primary"),
-      button("Add files", choose, "subtle"),
-    ),
-    el(
-      "small",
-      "",
-      "Drop files on the chat or paste from the clipboard. PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text and source files are read in this tab. Up to 10 files and 20 MB per message.",
-    ),
-  );
-  if (drafts.length) {
-    const saved = el("div", "document-list");
-    for (const f of drafts) {
-      const row = el("div");
-      const remove = button("×", () => {
-        drafts.splice(drafts.indexOf(f), 1);
-        documents(files, attach, choose, pending, replace);
-      });
-      remove.ariaLabel = "Delete tab draft " + f.name;
-      row.append(
-        button(f.name, () => review(f, attach)),
-        button(
-          "Attach",
-          () => {
-            if (attach(f)) dialog.close();
-          },
-          "subtle",
-        ),
-        remove,
-      );
-      saved.append(row);
+  const pane = new Pane("Files", check);
+  const body = pane.body;
+  const input = el("input");
+  input.type = "file";
+  input.multiple = true;
+  input.hidden = true;
+  let active = false;
+  let objectURL = "";
+  let current: File | undefined;
+  const tell = (s: string) => {
+    pane.note.textContent = s;
+  };
+  const add = (items: File[], original?: File) => {
+    if (attach(items, original)) {
+      tell("Attached to the chat draft.");
+      return true;
     }
-    content.append(el("h3", "", "Drafts in this tab"), saved);
+    tell("Finish the reply or check the limit of 10 files and 20 MB.");
+    return false;
+  };
+  input.onchange = () => {
+    if (input.files?.length) add(Array.from(input.files));
+    input.value = "";
+  };
+  pane.node.append(input);
+  pane.node.ondragover = (e) => {
+    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+  };
+  pane.node.ondrop = (e) => {
+    if (!e.dataTransfer?.files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    add(Array.from(e.dataTransfer.files));
+  };
+  function clear() {
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = "";
+    current = undefined;
+    body.replaceChildren();
   }
-  const list = el("div", "document-list");
-  for (const f of new Set(files)) {
-    const row = el("div");
-    const open = button(f.name, () =>
-      pending.includes(f)
-        ? review(f, (edited) => replace(edited, f), true)
-        : review(f, attach),
+  function list() {
+    clear();
+    active = false;
+    const set = files();
+    const create = button("New document", () => openFile(), "subtle");
+    const upload = button("Add files", () => input.click(), "primary");
+    upload.prepend(icon("plus"));
+    body.append(actions(upload, create));
+    const group = (label: string, items: File[], pending = false) => {
+      if (!items.length) return;
+      const section = el("div", "pane-files");
+      section.append(el("h3", "", label));
+      for (const file of items) {
+        const row = el("div", "pane-file");
+        const open = button("", () => openFile(file, pending));
+        const details = el("span", "pane-filename");
+        details.append(
+          el("span", "", file.name),
+          el("small", "", fileSize(file)),
+        );
+        open.append(icon("file"), details);
+        open.title = file.name;
+        row.append(open);
+        if (!pending) row.append(button("Attach", () => add([file]), "mini"));
+        if (items === drafts) {
+          const remove = button("×", () => {
+            const index = drafts.indexOf(file);
+            if (index >= 0) drafts.splice(index, 1);
+            list();
+          });
+          remove.ariaLabel = "Delete tab draft " + file.name;
+          row.append(remove);
+        }
+        section.append(row);
+      }
+      body.append(section);
+    };
+    group("Attached", set.pending, true);
+    group("Drafts in this tab", drafts);
+    group("Files in this chat", set.sent);
+    group("Replies", set.replies);
+    if (!body.querySelector(".pane-files")) {
+      const empty = el("div", "browse-empty");
+      empty.append(
+        icon("file"),
+        el("h3", "", "Drop files here"),
+        el(
+          "p",
+          "",
+          "Read a PDF, edit a document or start a new draft beside your chat.",
+        ),
+      );
+      body.append(empty);
+    }
+    body.append(
+      el(
+        "small",
+        "file-help",
+        "PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text and code. Up to 10 files and 20 MB per message. Download drafts before leaving.",
+      ),
     );
-    open.append(el("small", "", fileSize(f)));
-    row.append(
-      open,
-      pending.includes(f)
-        ? el("small", "", "Attached")
-        : button(
-            "Attach",
-            () => {
-              if (attach(f)) dialog.close();
-            },
-            "subtle",
-          ),
-    );
-    list.append(row);
   }
-  if (list.childElementCount)
-    content.append(el("h3", "", "Files in this chat"), list);
+  async function openFile(file?: File, replace = false) {
+    clear();
+    active = true;
+    current = file;
+    tell("");
+    const back = button(
+      "← All files",
+      () => {
+        const text = body.querySelector("textarea");
+        const title = body.querySelector("input");
+        const win = body.ownerDocument.defaultView;
+        if (
+          text &&
+          (text.value !== text.defaultValue ||
+            title?.value !== title?.defaultValue) &&
+          !win?.confirm("Return to Files and discard unsaved edits?")
+        )
+          return;
+        list();
+      },
+      "file-back",
+    );
+    body.append(back);
+    if (file && mediaFile(file)) {
+      objectURL = URL.createObjectURL(file);
+      const media = file.type.startsWith("video/") ? el("video") : el("img");
+      if (media instanceof HTMLVideoElement) media.controls = true;
+      else media.alt = file.name;
+      media.className = "file-preview";
+      media.src = objectURL;
+      body.append(
+        el("h3", "", file.name),
+        media,
+        button("Download original", () => download(file.name, file), "subtle"),
+      );
+      return;
+    }
+    try {
+      const notice = el("small", "", "Reading in this tab…");
+      body.append(notice);
+      const value = file ? await readText(file) : "";
+      if (!body.contains(notice)) return;
+      notice.remove();
+      editor(
+        file?.name || "Untitled",
+        value,
+        (f) => add([f], replace ? file : undefined),
+        file,
+        replace,
+        {
+          host: body,
+          note: tell,
+          done: () => {
+            list();
+            tell("Attached to the chat draft.");
+          },
+        },
+      );
+      const input = body.querySelector("input")!;
+      input.defaultValue = input.value;
+      const textarea = body.querySelector("textarea")!;
+      textarea.defaultValue = textarea.value;
+    } catch (e) {
+      if (current === file) {
+        body.querySelector("small")?.remove();
+        tell(e instanceof Error ? e.message : "Could not read this file.");
+      }
+    }
+  }
+  pane.node.addEventListener("paneopen", () => {
+    if (!active) list();
+  });
+  return {
+    show() {
+      pane.show();
+    },
+    update(reset = false) {
+      if (reset && active && current && !drafts.includes(current)) {
+        const text = body.querySelector("textarea");
+        if (text && text.value !== text.defaultValue) {
+          tell("Chat changed. Attach will use the current chat.");
+          return;
+        }
+        active = false;
+      }
+      if (!active && !pane.node.hidden) list();
+    },
+    clear() {
+      clear();
+      pane.destroy();
+    },
+  };
 }

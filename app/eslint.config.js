@@ -5,6 +5,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    files: ["web/companion/*.js"],
+    languageOptions: { globals: { ...globals.browser, chrome: "readonly" } },
+  },
+  {
     files: ["web/*.ts"],
     languageOptions: { globals: globals.browser },
     rules: { "@typescript-eslint/no-explicit-any": "error" },

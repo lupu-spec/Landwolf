@@ -2,7 +2,7 @@ import { byId, element as el } from "./dom";
 import { brief, incoming, packet, type Line } from "./studio-handoff";
 import {
   clearDocuments,
-  documents,
+  filesPane,
   editor,
   fileSize,
   mediaFile,
@@ -14,6 +14,8 @@ import {
   sourceList,
   type Source,
 } from "./studio-markdown";
+import { browserData } from "./studio-drive";
+import { browserPane } from "./studio-browser";
 import { readText } from "./studio-reader";
 import { terrain } from "./studio-terrain";
 import {
@@ -51,6 +53,7 @@ type Message = Line & {
   search?: WebSearch;
   mediaPrompt?: boolean;
   note?: string;
+  proposed?: boolean;
   job?: { model: string; request_id: string; kind: Kind };
   links?: string[];
 };
@@ -85,6 +88,8 @@ function clear() {
   csrf = "";
   key = "";
   preferences.clear();
+  filesTool.clear();
+  browserTool.clear();
   clearDocuments();
   conversations.length = 0;
   if (current) {
@@ -454,6 +459,8 @@ function activate(next: Conversation) {
   }
   if (current) current.draft = prompt.value;
   current = next;
+  filesTool.update(true);
+  browserTool.update([], true);
   prompt.value = current.draft;
   resize();
   hideRail();
@@ -606,6 +613,7 @@ function attachOne(f: File) {
   return attach([f]);
 }
 function attachments() {
+  filesTool.update();
   const row = byId("attachments");
   row.replaceChildren();
   current.files.forEach((f, i) => {
@@ -616,7 +624,12 @@ function attachments() {
         attachments();
       });
     const size = fileSize(f);
-    open.append(icon("file"), el("span", "", f.name), el("small", "", size));
+    open.append(
+      icon("file"),
+      el("span", "", f.name),
+      " ",
+      el("small", "", size),
+    );
     open.ariaLabel = `Preview ${f.name} ${size}`;
     remove.ariaLabel = "Remove " + f.name;
     chip.append(open, remove);
@@ -628,15 +641,51 @@ file.onchange = () => {
   file.value = "";
   if (attach(files) && dialog.open) dialog.close();
 };
-byId("documents").onclick = () =>
-  documents(
-    [...current.files, ...current.lines.flatMap((l) => l.originals || [])],
-    attachOne,
-    () => file.click(),
-    current.files,
-    (f, original) => attach([f], original),
-  );
+const checkPopup = () => {
+  if (csrf) void session();
+};
+const filesTool = filesPane(
+  checkPopup,
+  () => ({
+    pending: current.files,
+    sent: [
+      ...new Set(current.lines.flatMap((line) => line.originals || [])),
+    ].filter((f) => !current.files.includes(f)),
+    replies: current.lines
+      .flatMap((line, i) =>
+        line.role === "assistant" && line.content
+          ? [
+              new File(
+                [line.content + references(line.sources)],
+                "Reply " + (i + 1) + " · " + (line.model || "Studio") + ".md",
+                { type: "text/markdown" },
+              ),
+            ]
+          : [],
+      )
+      .reverse(),
+  }),
+  attach,
+);
+byId("documents").onclick = filesTool.show;
+const browserTool = browserPane(
+  checkPopup,
+  async (query, scope, signal) => {
+    const response = await api("search", { query, scope }, signal, "");
+    return (await response.json()).sources;
+  },
+  (text) => {
+    if (task || !current) return false;
+    const value = [prompt.value, text].filter(Boolean).join("\n\n");
+    if (value.length > prompt.maxLength) return false;
+    prompt.value = value;
+    resize();
+    return true;
+  },
+  attachOne,
+);
 document.addEventListener("dragover", (e) => {
+  if (e.target instanceof Element && e.target.closest(".studio-pane")) return;
   if (!e.dataTransfer?.types.includes("Files")) return;
   e.preventDefault();
   if (!task && !dialog.open) main.classList.add("dragging");
@@ -721,6 +770,13 @@ function fork(index: number, retry: boolean) {
   if (retry) void submit();
 }
 function render() {
+  filesTool.update();
+  browserTool.update(
+    current.lines
+      .slice()
+      .reverse()
+      .flatMap((l) => l.sources || []),
+  );
   const active = Boolean(current.lines.length);
   main.classList.toggle("started", active);
   messages.hidden = !active;
@@ -729,9 +785,51 @@ function render() {
     const item = el("article", line.role);
     if (line.role === "assistant") {
       item.append(el("b", "", line.model));
-      if (line.content) item.append(markdown(line.content, line.sources));
+      const selected = current.model;
+      const proposal =
+        !task && line.content && index === current.lines.length - 1
+          ? browserTool.proposal(
+              line.content,
+              current.lines[index - 1]?.originals || [],
+              selected.name,
+              (file) => {
+                if (
+                  task ||
+                  current.lines.at(-1) !== line ||
+                  current.model !== selected ||
+                  selected.kind !== "chat" ||
+                  current.files.length ||
+                  prompt.value ||
+                  current.search ||
+                  dialog.open ||
+                  !attachOne(file)
+                )
+                  return false;
+                prompt.value =
+                  "Review this updated browser view and continue my previous request. Stop when complete.";
+                void submit();
+                return true;
+              },
+            )
+          : undefined;
+      if (proposal) line.proposed = true;
+      const visible = line.proposed
+        ? line.content
+            .replace(
+              /(?:^|\n)```(?:landwolf|json)\s*\n\{[^\n]{1,1500}\}\s*\n```\s*$/,
+              "",
+            )
+            .trim()
+        : line.content;
+      if (visible) item.append(markdown(visible, line.sources));
       if (line.sources?.length)
-        item.append(sourceList(line.sources, line.search?.query || "Web"));
+        item.append(
+          sourceList(
+            line.sources,
+            line.search?.query || "Browser",
+            browserTool.open,
+          ),
+        );
       if (line.job) {
         for (const url of line.links || []) {
           const preview = line.job.kind === "image" ? el("img") : el("video");
@@ -745,6 +843,9 @@ function render() {
       }
       if (line.note) item.append(el("small", "run-status", line.note));
       if (line.content) {
+        if (proposal) item.append(proposal);
+        else if (line.proposed)
+          item.append(el("small", "", "Browser step closed"));
         const text = line.content + references(line.sources);
         const row = actions(
           button("Copy", () => copy(text)),
@@ -796,7 +897,7 @@ function busy(controller?: AbortController) {
   send.classList.toggle("busy", Boolean(task));
   send.ariaLabel = send.title = task ? "Stop generation" : "Send message";
   for (const node of document.querySelectorAll<HTMLButtonElement>(
-    "button:not(#send,#logout,#expand,#collapse,#scrim,#close)",
+    "button:not(#send,#logout,#expand,#collapse,#scrim,#close,#show-files,#show-browser,.studio-pane button)",
   ))
     node.disabled = Boolean(task);
 }
@@ -980,6 +1081,7 @@ async function submit() {
       model: m.id,
       ...select(m),
       search,
+      ...browserData(files),
       messages: lines.map((entry: Message) => ({
         role: entry.role,
         content: entry.content + references(entry.sources),
@@ -1061,7 +1163,10 @@ byId("controls").onclick = editSettings;
 byId("handoff").onclick = byId("exchange").onclick = () => handoff();
 byId("close").onclick = () => dialog.close();
 dialog.onclose = () => {
-  if (!dialog.open) content.replaceChildren();
+  if (!dialog.open) {
+    content.replaceChildren();
+    if (current) filesTool.update();
+  }
 };
 byId("expand").onclick = () => {
   document.body.classList.remove("closed");

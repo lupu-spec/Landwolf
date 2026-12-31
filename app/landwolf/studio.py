@@ -216,11 +216,18 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
             Path(__file__).parent / "static" / "studio.html", media_type="text/html"
         )
 
-    def authorize(request: Request) -> str:
+    def authorize_owner(request: Request) -> None:
         with factory() as db:
             owner = admin.require_owner(request, db, settings, write=True)
-            limit = 12 if request.url.path.endswith("/run") else 80
+            limit = 12 if request.url.path.endswith(("/run", "/search")) else 80
             auth.limit(db, f"studio:{request.url.path}:{owner.id}", limit)
+
+    @app.post(PREFIX + "/search", dependencies=[Depends(authorize_owner)])
+    async def search(body: studio_search.Search) -> dict[str, Any]:
+        return {"sources": await studio_search.lookup(body)}
+
+    def authorize(request: Request) -> str:
+        authorize_owner(request)
         configured = settings.xfield_api_key
         secret = (
             configured.get_secret_value() if configured else request.headers.get("x-xfield-key", "")
@@ -251,13 +258,16 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
         model = next((m for m in await catalog.load(secret) if m.id == spec.model), None)
         if model is None:
             raise HTTPException(422, "Refresh the model list and select an available model.")
+        if (spec.browser or spec.pages) and (not spec.browser or model.kind != "chat"):
+            raise HTTPException(422, "Use Browser in Chat mode.")
         if spec.search and model.kind != "chat":
             raise HTTPException(422, "Web search is available in Chat mode.")
         if model.kind == "chat":
             payload = chat(spec, model)
-            sources: list[dict[str, str]] = []
+            sources = [page.model_dump() | {"date": "Shared page"} for page in spec.pages]
             if spec.search:
-                sources = await studio_search.lookup(spec.search)
+                sources.extend(await studio_search.lookup(spec.search))
+            if sources:
                 studio_search.ground(payload, spec.search, sources)
 
             async def answer() -> AsyncIterator[str]:

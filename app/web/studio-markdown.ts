@@ -185,7 +185,11 @@ export function markdown(value: string, sources: Source[] = []) {
   }
   return root;
 }
-export function sourceList(sources: Source[], query: string) {
+export function sourceList(
+  sources: Source[],
+  query: string,
+  preview: (s: Source) => void,
+) {
   const list = el("details", "sources");
   list.append(
     el(
@@ -209,6 +213,8 @@ export function sourceList(sources: Source[], query: string) {
       ),
     );
     if (s.snippet) item.append(el("p", "", s.snippet));
+    if (href.startsWith("https:"))
+      item.append(button("View in Browser", () => preview(s), "mini"));
     list.append(item);
   }
   return list;
