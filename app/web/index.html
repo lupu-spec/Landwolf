@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="stylesheet" href="/assets/graphite.css" />
     <link rel="stylesheet" href="/assets/landing.css" />
+    <link rel="stylesheet" href="/assets/property.css" />
     <script type="module" src="/assets/app.js"></script>
   </head>
   <body>
@@ -525,21 +526,19 @@
 
       <section id="workspace" class="workspace" hidden>
         <div class="workspace-heading">
+          <canvas id="workspace-terrain" aria-hidden="true"></canvas>
           <div>
-            <p class="eyebrow" id="workspace-eyebrow">
-              DISCOVER • RESEARCH • EVALUATE
-            </p>
             <h2 id="workspace-title" tabindex="-1" aria-level="1">
-              Find your next opportunity.
+              Property Search
             </h2>
             <p class="muted" id="workspace-description">
-              Real listings. Clear sources. A closer look at what matters.
+              Search listings across all 50 states. Coverage varies by source.
             </p>
           </div>
           <div class="signed-in">
             <span class="account-avatar" aria-hidden="true">LW</span>
             <div>
-              <span>YOUR WORKSPACE</span><strong id="account-email"></strong>
+              <span>Signed in as</span><strong id="account-email"></strong>
             </div>
           </div>
         </div>
@@ -1030,6 +1029,12 @@
                 <option value="public_auction">Public auctions</option>
               </select>
             </div>
+            <div class="field source-field">
+              <label for="source-filter">Data source</label>
+              <select id="source-filter" name="source">
+                <option value="">All matching sources</option>
+              </select>
+            </div>
             <button
               class="button primary search-submit"
               id="search-submit"
@@ -1041,16 +1046,10 @@
               >Search
             </button>
           </form>
-          <div class="source-filter-row">
-            <label for="source-filter">Data source</label>
-            <select id="source-filter" name="source" form="search-form">
-              <option value="">All matching sources</option>
-            </select>
-            <span
-              >Price and acreage filters exclude unknown values. Check bid type
-              and dates in each listing.</span
-            >
-          </div>
+          <p class="search-guidance">
+            Price and acreage filters exclude unknown values. Check bid type and
+            dates in each listing.
+          </p>
           <details id="publisher-searches" hidden>
             <summary>Browse selected publisher</summary>
             <p id="publisher-search-note"></p>
