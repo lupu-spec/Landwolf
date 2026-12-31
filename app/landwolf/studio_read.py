@@ -131,6 +131,8 @@ async def read(url: str, origins: tuple[str, ...]) -> dict[str, str | bool]:
                             break
                         url = urljoin(url, response.headers["location"])
                         continue
+                    if response.status_code == 404:
+                        raise HTTPException(502, "Page not found (404). Try another link.")
                     headers = response.headers
                     kind = headers.get("content-type", "").partition(";")[0].strip().lower()
                     if kind not in {"text/html", "text/plain"}:

@@ -1,5 +1,48 @@
 # LandWolf verification
 
+## Studio browser from chat — review branch
+
+Based on the five Studio changes through PR 69, commit `17420aa`. No
+deployment or production key use. Repo navigation, server-side app
+configuration, guarded worker commands, browser approvals, error handling
+and the new operator guide are in this change. No runtime dependency,
+database migration or entitlement change to the web service.
+
+Passed locally (exit 0) using the commands in app/AGENTS.md for formatting,
+lint, types, 32 frontend units, 850 non-browser cases, PostgreSQL 18
+integration on a disposable database, frontend build, packaging, archive
+validation, Bandit, dependency audits, masked secrets and diff checks.
+The separate legacy environment passed 53 tests. Live sync with a fresh
+database reported 8 ready and 58 directory sources. This does not verify
+every upstream source. The PostgreSQL test also logged a non-fatal Hunt
+matching validation warning. Full browser and guarded restore checks are
+reserved for the application workflow. No public property adapters changed.
+
+Passed the focused Studio suite (65 API tests and 16 browser tests with the
+Playwright Chromium/WebKit image), including the connected tab review.
+The worker checks passed on host and in Docker. The additional script checks
+used mypy with explicit package bases and Bandit after isolating the browser
+home directory and typing the smoke test actions.
+A separate two-browser test used the test owner, real Studio API and
+worker, a temporary canvas showing a sample block, captured public GitHub
+responses and deterministic model proposals. Launch, click and typing
+produced three different screenshots. No hosted app or CAD file was
+created. The test did not call a paid model.
+
+The public demo linked in BenchUp's README returned HTTP 404. The workspace
+could fetch GitHub through its managed network. Direct IP-pinned HTTPS
+failed with ConnectError, so the parser was also tested on the actual
+captured GitHub Contents and README responses (29,980 characters including
+the demo link and docs folder). The direct live Reader path needs an
+egress-enabled host. No proxy exception was added.
+
+The worker image initially needed the workspace CA for package downloads,
+fewer Docker layers for local storage, readable copied sources for the
+unprivileged user and Playwright's matching seccomp profile for Chromium
+sandbox support. The corrected Docker build and isolated worker test
+passed with networking disabled during the test. The deployment host must
+also support the sandbox. See [operator notes](STUDIO_BROWSER.md).
+
 ## Studio gap wave 5 — Approved research (review branch)
 
 Final focused local pass before PR submission covered format, lint, types,

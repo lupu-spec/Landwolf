@@ -1,10 +1,16 @@
 import { element as el } from "./dom";
+import { visualBrowser } from "./studio-visual";
 import { drive } from "./studio-drive";
 import { Pane } from "./studio-pane";
 import { actions, button, link, icon } from "./studio-ui";
 import type { Source } from "./studio-markdown";
 
-type Site = { url: string; title: string; readerOnly?: boolean };
+type Site = {
+  url: string;
+  title: string;
+  readerOnly?: boolean;
+  article?: Extract;
+};
 type Visit = Site | { query: string; sources: Source[]; scope: string };
 type Lookup = (
   query: string,
@@ -57,6 +63,8 @@ export function browserPane(
   add: (text: string) => boolean,
   attach: (f: File) => boolean,
   save: () => void,
+  live: Parameters<typeof visualBrowser>[1],
+  refreshView: () => void,
 ) {
   const pane = new Pane("Browser", check);
   const address = el("input"),
@@ -93,7 +101,10 @@ export function browserPane(
   const refresh = button("↻", () => {
     const item = history[pos];
     if (item && "query" in item) void search(item.query, item.scope, true);
-    else paint();
+    else {
+      if (item) delete item.article;
+      paint();
+    }
   });
   back.title = back.ariaLabel = "Back";
   next.title = next.ariaLabel = "Forward";
@@ -147,6 +158,7 @@ export function browserPane(
       void search(terms, "web");
     },
   );
+  const visual = visualBrowser(pane, live, refreshView);
   pane.body.append(view);
   function stop() {
     pending?.abort();
@@ -281,7 +293,11 @@ export function browserPane(
       ),
       body,
     );
-    void read(item.url, request.signal)
+    void (
+      item.article
+        ? Promise.resolve(item.article)
+        : read(item.url, request.signal)
+    )
       .then((data) => {
         if (pending !== request) return;
         const final = destination(data.url);
@@ -432,7 +448,71 @@ export function browserPane(
         pane.note.textContent = "Press Go to reopen this public page.";
       }
     },
+    visual,
     proposal: controller.proposal,
+    tabReview: controller.tabReview,
+    destination,
+    async explore(
+      target: { url: string } | { query: string },
+      signal: AbortSignal,
+    ) {
+      stop();
+      const request = new AbortController();
+      pending = request;
+      const cancel = () => request.abort();
+      signal.addEventListener("abort", cancel, { once: true });
+      const check = () => {
+        if (request.signal.aborted || signal.aborted || pending !== request)
+          throw new Error(
+            "Browser navigation stopped. Your draft is unchanged.",
+          );
+      };
+      const show = () => {
+        if (!matchMedia("(max-width: 879px)").matches) pane.show(false);
+      };
+      try {
+        check();
+        if ("query" in target) {
+          const rows = await lookup(target.query, "web", request.signal);
+          check();
+          if (!rows.length)
+            throw new Error("No usable results. Try another search.");
+          show();
+          visit({ query: target.query, scope: "web", sources: rows });
+          return controller.capture({
+            title: "Web search",
+            url: "",
+            text: JSON.stringify(rows),
+          });
+        }
+        const safe = destination(target.url);
+        if (!safe || safe.search || safe.hash || safe.href.length > 2048)
+          throw new Error(
+            "Check the public address. Remove private links and query strings.",
+          );
+        const article = await read(safe.href, request.signal);
+        check();
+        const final = destination(article.url);
+        if (
+          !final ||
+          !article.text?.trim() ||
+          (final.origin + final.pathname).length > 2048
+        )
+          throw new Error("No public text available. Try a different source.");
+        article.url = final.origin + final.pathname;
+        show();
+        visit({
+          url: article.url,
+          title: article.title,
+          readerOnly: true,
+          article,
+        });
+        return controller.capture(article);
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        if (pending === request) pending = undefined;
+      }
+    },
     open(source: Source) {
       pane.show(false);
       preview(source);
@@ -440,6 +520,7 @@ export function browserPane(
     update(rows: Source[], reset = false) {
       sources = rows.slice(0, 30);
       if (reset) {
+        visual.reset();
         controller.reset();
         pos = -1;
         history.length = 0;
@@ -447,6 +528,7 @@ export function browserPane(
       } else if (pos === -1 && !pending && !address.value) paint(false);
     },
     clear() {
+      visual.reset();
       controller.clear();
       stop();
       history.length = 0;

@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     xfield_api_key: SecretStr | None = Field(
         default=None, validation_alias="XFIELD_API_KEY", repr=False
     )
+    browser_worker: str = Field(default="", repr=False)
+    browser_app: str = Field(default="", max_length=2048)
+    browser_secret: SecretStr | None = Field(default=None, repr=False)
     factory_token: SecretStr | None = Field(default=None, repr=False)
     payments_enabled: bool = False
     feedback_trial_launch_at: int = Field(default=0, ge=0)

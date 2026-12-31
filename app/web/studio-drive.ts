@@ -1,3 +1,4 @@
+import { stepFence } from "./studio-navigation";
 import { element as el } from "./dom";
 import type { Pane } from "./studio-pane";
 import { actions, button } from "./studio-ui";
@@ -62,9 +63,7 @@ export function browserData(files: File[]) {
   };
 }
 function planFrom(reply: string): Plan | undefined {
-  const raw = reply.match(
-    /(?:^|\n)```(?:landwolf|json)\s*\n(\{[^\n]{1,1500}\})\s*\n```\s*$/,
-  )?.[1];
+  const raw = reply.match(stepFence)?.[1];
   if (!raw) return;
   try {
     const data = JSON.parse(raw);
@@ -356,6 +355,7 @@ export function drive(
     files: File[],
     model: string,
     continueChat: (file: File) => boolean,
+    explore?: (target: { url: string } | { query: string }) => boolean,
   ) {
     const plan = planFrom(reply);
     const records = files.flatMap((f) => contexts.get(f) || []);
@@ -363,6 +363,7 @@ export function drive(
     const revision = step;
     let label = "";
     let run: (() => void) | undefined;
+    let browse: (() => boolean) | undefined;
     if (
       plan.action === "open" &&
       typeof plan.url === "string" &&
@@ -372,6 +373,15 @@ export function drive(
       if (target) {
         label = "Read and attach for your next Send · " + target.href;
         run = () => open(target.href);
+        if (
+          explore &&
+          !target.search &&
+          !target.hash &&
+          target.href.length <= 2048
+        ) {
+          label = "Read " + target.href;
+          browse = () => explore({ url: target.href });
+        }
       }
     } else if (
       plan.action === "search" &&
@@ -383,6 +393,7 @@ export function drive(
       const terms = plan.query;
       label = "Search Bing for “" + terms + "”";
       run = () => search(terms);
+      if (explore) browse = () => explore({ query: terms });
     } else if (page && records.some((x) => x.page === page)) {
       const url = page.url;
       if (
@@ -426,15 +437,21 @@ export function drive(
     const approve = button("Approve step", () => {}, "primary");
     const resume = button("Approve and continue", () => {}, "subtle");
     const canContinue =
-      !!page && ["click", "fill", "scroll"].includes(plan.action);
+      !!browse || (!!page && ["click", "fill", "scroll"].includes(plan.action));
     approve.onclick = resume.onclick = (e: MouseEvent) => {
       if (!e.isTrusted || !card.isConnected) return;
       if (revision !== step || timeout) {
         card.textContent = "The page changed. Share a fresh view to continue.";
         return;
       }
+      if (e.currentTarget === resume && browse) {
+        if (browse()) {
+          step++;
+          card.textContent = "Opening in Browser…";
+        }
+        return;
+      }
       step++;
-
       if (e.currentTarget === resume && canContinue) follow = continueChat;
       card.textContent = follow
         ? "Waiting for an updated view…"
@@ -460,7 +477,9 @@ export function drive(
         el(
           "small",
           "",
-          "Approve and continue sends the next visible text and controls to " +
+          (browse
+            ? "Approve step stops in Browser. Approve and continue sends the public result to "
+            : "Approve and continue sends the next visible text and controls to ") +
             model +
             " for one more reply.",
         ),
@@ -469,6 +488,16 @@ export function drive(
   }
   return {
     proposal,
+    capture,
+    tabReview() {
+      if (!page || timeout) return;
+      const version = step,
+        file = capture();
+      return {
+        contents: contexts.get(file)!.contents!,
+        take: () => (version === step && !timeout ? file : undefined),
+      };
+    },
     share,
     changed() {
       if (!page) {

@@ -63,3 +63,27 @@ test("newest chats fit by UTF-8 bytes, including delimiters, with named omission
     undefined,
   );
 });
+
+import { promptLink, driveRequest } from "../web/studio-navigation.ts";
+test("public repository suggestions use complete prompt URLs only", () => {
+  const repo = "https://github.com/dumblob/benchup-editor";
+  assert.equal(
+    promptLink("Use the repo: " + repo + ' to create a 12" block.'),
+    repo,
+  );
+  assert.equal(promptLink("See (" + repo + ")."), repo);
+  assert.equal(
+    promptLink("Open github.com/a/b/blob/main/docs/demo.md"),
+    "https://github.com/a/b/blob/main/docs/demo.md",
+  );
+  for (const url of [
+    repo + "?secret=1",
+    repo + "#branch",
+    "http://github.com/user/repo",
+    "https://github.com.other.org/a/b",
+    "https://github.com:8080/a/b",
+  ])
+    assert.equal(promptLink(url), undefined);
+  assert.equal(driveRequest("Drive the browser to the demo"), true);
+  assert.equal(driveRequest("What is a browser?"), false);
+});

@@ -1,6 +1,8 @@
 # LandWolf application
 
 [LandWolf AI Studio](docs/BRUTAL_STUDIO.md) is an owner-only L91 CRM workspace at `/studio`.
+[Browse from a prompt](docs/STUDIO_BROWSER.md) with a public GitHub URL or use a
+separately configured desktop browser for approved visual canvas actions.
 Use Web for a one-message web or news search. Files and Browser dock beside chat
 or pop out separately. Reader can attach public page text or a selection
 for the next Send. Drive browser shares a reviewed page with chat and lets
