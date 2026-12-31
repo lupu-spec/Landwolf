@@ -1,5 +1,21 @@
 # LandWolf release log
 
+## v0.29.1 — AI Studio panes and browser control
+
+[PR #63](https://github.com/lupu-spec/Landwolf/pull/63) lets the L91 owner
+dock Files or Browser beside chat and pop each out into its own window.
+The optional [Chrome and Edge helper](https://landwolf.ai/assets/landwolf-browser.zip)
+connects one tab for reviewed page sharing and approved actions. The owner can
+send an updated view to the model for one further reply. Safari can use manual
+sharing. Its [extension source](https://landwolf.ai/assets/landwolf-safari-source.zip)
+requires packaging on a Mac. Studio also announces the size of each attached file.
+
+- Staging `d5456c7249ba42c7be0e978d0836cac797b88ee5` went live at 2026-12-31 06:20:15 UTC in Render deployment `dep-dcqv7o7b9u1s73bc0amg`.
+- Production `e14d664a6dcaa3edae326a11ccc1c3ce6eab9aae` went live at 2026-12-31 06:22:04 UTC in Render deployment `dep-dcqv8krrjlhs739kka3g`.
+
+See the [setup guide](app/docs/BRUTAL_STUDIO.md) and
+[release verification](app/docs/VERIFICATION.md).
+
 ## v0.29.0 — AI Studio search and documents
 
 [PR #62](https://github.com/lupu-spec/Landwolf/pull/62) adds one-message web
@@ -1077,8 +1093,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.29.0 | `4cd28326ed38efda1b86f1f0fe05fdfa20ee1337` | 2026-12-31 05:02:41 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.29.0 | `7c69d36e4354799428d5f8f1f84fb740b915c3c8` | 2026-12-31 04:58:25 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.29.1 | `e14d664a6dcaa3edae326a11ccc1c3ce6eab9aae` | 2026-12-31 06:22:04 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.29.1 | `d5456c7249ba42c7be0e978d0836cac797b88ee5` | 2026-12-31 06:20:15 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
