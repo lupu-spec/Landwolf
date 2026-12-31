@@ -473,6 +473,7 @@ def test_live_markdown_and_revisions(browser_server):
           window.fetch = (url, options) => {
             if (!url.endsWith('/studio/run')) return fetch(url, options);
             return new Response(new ReadableStream({start(c) {
+              document.body.dataset.streamReady = "yes";
               window.push = obj => {
                 c.enqueue(new TextEncoder().encode(JSON.stringify(obj)+'\n'));
                 if (obj.done || obj.error) c.close();
@@ -490,7 +491,7 @@ def test_live_markdown_and_revisions(browser_server):
         prompt.fill("Original")
         send = page.locator("#send")
         send.click()
-        page.wait_for_function("!!window.push")
+        expect(page.locator("body")).to_have_attribute("data-stream-ready", "yes")
         page.evaluate(
             "obj=>push(obj)",
             {
@@ -688,6 +689,22 @@ def test_document_revisions(browser_server):
         browser.close()
 
 
+def expect_saved_work(page):
+    # Playwright's wait_for_function may use eval, which Studio's CSP forbids.
+    assert page.evaluate(
+        "async () => { const rows = "
+        + STUDIO_ROWS
+        + """;
+        const deadline = performance.now() + 5000;
+        do {
+          if ((await rows()).length === 1) return true;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        } while (performance.now() < deadline);
+        return false;
+        }"""
+    )
+
+
 STUDIO_ROWS = """async () => {
   const db = await new Promise((resolve,reject)=>{
     const open=indexedDB.open('landwolf-studio');
@@ -765,7 +782,7 @@ def test_studio_local_work(browser_server):
         expect(page.locator("#history")).to_contain_text("No chats")
         assert not page.evaluate(STUDIO_ROWS)
         prompt.fill("Clear me on logout")
-        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        expect_saved_work(page)
         page.locator("#logout").click()
         expect(page).to_have_url(browser_server[0] + "/")
         assert not page.evaluate(STUDIO_ROWS)
@@ -780,7 +797,7 @@ def test_studio_other_owner_and_session_loss(browser_server):
         connected_studio(page, browser_server[0])
         prompt = page.locator("#prompt")
         prompt.fill("Original owner draft")
-        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        expect_saved_work(page)
         page.route(
             "**/api/admin/studio/storage",
             lambda r: r.fulfill(json={"owner": "b" * 64, "key": "a" * 64}),
@@ -790,7 +807,7 @@ def test_studio_other_owner_and_session_loss(browser_server):
         expect(prompt).to_have_value("")
         assert not page.evaluate(STUDIO_ROWS)
         prompt.fill("Different owner")
-        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        expect_saved_work(page)
         page.route("**/api/admin/studio/run", lambda r: r.fulfill(status=403, json={}))
         page.locator("#send").click()
         expect(page).to_have_url(browser_server[0] + "/")
