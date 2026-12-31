@@ -83,7 +83,23 @@ export function fileSize(file: File) {
     ? Math.max(1, Math.ceil(file.size / 1000)) + " KB"
     : (file.size / 1000000).toFixed(1) + " MB";
 }
+export type Revision = { id: number; name: string; text: string };
+
+export function replacement(value: string) {
+  const raw = value.trim();
+  const wrapped = raw.match(
+    /^```(?:document|markdown|md)\r?\n([\s\S]+)\r?\n```$/i,
+  );
+  const result = wrapped
+    ? wrapped[1]
+    : /^#{1,3} [^\n]+\n+\S/.test(raw)
+      ? raw
+      : "";
+  return result?.trim() && result.length <= 500000 ? result : "";
+}
+
 type EditorTarget = {
+  revise: () => void;
   host: HTMLElement;
   note: (text: string) => void;
   done: () => void;
@@ -208,6 +224,34 @@ export function editor(
     );
   (target?.host || content).append(root);
   if (!initial) body.focus();
+  let previous: string | undefined;
+  function replaceText(text: string) {
+    body.value = text;
+    stats();
+    switchView("Preview");
+  }
+  const undo = button("Undo", () => {
+    if (previous === undefined) return;
+    replaceText(previous);
+    resetUndo();
+    info("Previous document restored.");
+  });
+  function resetUndo() {
+    previous = undefined;
+    undo.hidden = true;
+  }
+  resetUndo();
+  if (target)
+    tools.append(button("Revise with chat", target.revise, "subtle"), undo);
+  return {
+    snapshot: () => ({ name: filename(), text: body.value }),
+    resetUndo,
+    apply(text: string) {
+      previous = body.value;
+      replaceText(text);
+      undo.hidden = false;
+    },
+  };
 }
 export async function review(
   file: File,
@@ -254,6 +298,7 @@ export function filesPane(
   check: () => void,
   files: () => FileSet,
   attach: (list: File[], original?: File) => boolean,
+  targetDocument: (revision?: Revision) => void,
 ) {
   const pane = new Pane("Files", check);
   const body = pane.body;
@@ -261,6 +306,29 @@ export function filesPane(
   input.type = "file";
   input.multiple = true;
   input.hidden = true;
+  let opened: ReturnType<typeof editor> | undefined;
+  let serial = 0;
+  function snapshot() {
+    if (opened) return { id: serial, ...opened.snapshot() };
+  }
+  function canLeave() {
+    const text = body.querySelector("textarea"),
+      title = body.querySelector("input");
+    return (
+      !text ||
+      (text.value === text.defaultValue &&
+        title?.value === title?.defaultValue) ||
+      body.ownerDocument.defaultView?.confirm(
+        "Return to Files and discard unsaved edits?",
+      )
+    );
+  }
+  function closeRevision() {
+    serial++;
+    opened?.resetUndo();
+    targetDocument();
+  }
+  pane.node.addEventListener("paneclose", closeRevision);
   let active = false;
   let objectURL = "";
   let current: File | undefined;
@@ -290,6 +358,8 @@ export function filesPane(
     add(Array.from(e.dataTransfer.files));
   };
   function clear() {
+    closeRevision();
+    opened = undefined;
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = "";
     current = undefined;
@@ -365,17 +435,7 @@ export function filesPane(
     const back = button(
       "← All files",
       () => {
-        const text = body.querySelector("textarea");
-        const title = body.querySelector("input");
-        const win = body.ownerDocument.defaultView;
-        if (
-          text &&
-          (text.value !== text.defaultValue ||
-            title?.value !== title?.defaultValue) &&
-          !win?.confirm("Return to Files and discard unsaved edits?")
-        )
-          return;
-        list();
+        if (canLeave()) list();
       },
       "file-back",
     );
@@ -400,7 +460,7 @@ export function filesPane(
       const value = file ? await readText(file) : "";
       if (!body.contains(notice)) return;
       notice.remove();
-      editor(
+      opened = editor(
         file?.name || "Untitled",
         value,
         (f) => add([f], replace ? file : undefined),
@@ -408,6 +468,16 @@ export function filesPane(
         replace,
         {
           host: body,
+          revise: () => {
+            if (!opened?.snapshot().text.trim())
+              return tell("Write some text first.");
+            if (
+              matchMedia("(max-width:879px)").matches &&
+              pane.node.ownerDocument === document
+            )
+              pane.hide(false);
+            targetDocument(snapshot());
+          },
           note: tell,
           done: () => {
             list();
@@ -430,16 +500,40 @@ export function filesPane(
     if (!active) list();
   });
   return {
+    response(text: string) {
+      if (active && !canLeave()) return;
+      pane.show();
+      void openFile(new File([text], "Response.md", { type: "text/markdown" }));
+    },
+    snapshot,
+    visible: () => !pane.node.hidden && !!opened,
+    apply(original: Revision, text: string) {
+      const now = snapshot();
+      if (
+        !opened ||
+        !now ||
+        now.id !== original.id ||
+        now.name !== original.name ||
+        now.text !== original.text
+      )
+        return false;
+      opened.apply(text);
+      pane.show();
+      tell("Revision applied. Undo restores your previous text.");
+      return true;
+    },
     show() {
       pane.show();
     },
     update(reset = false) {
+      if (reset) targetDocument();
       if (reset && active && current && !drafts.includes(current)) {
         const text = body.querySelector("textarea");
         if (text && text.value !== text.defaultValue) {
           tell("Chat changed. Attach will use the current chat.");
           return;
         }
+        clear();
         active = false;
       }
       if (!active && !pane.node.hidden) list();

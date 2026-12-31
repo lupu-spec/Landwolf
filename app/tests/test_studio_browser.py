@@ -286,9 +286,9 @@ def test_studio_web_and_documents(browser_server, kind, width):
         with page.expect_download() as saved:
             page.get_by_role("button", name="Save", exact=True).click()
         assert saved.value.suggested_filename == "Response.docx"
-        page.locator("#close").click()
+        page.get_by_role("button", name="Close Files").click()
         upload("export.docx", saved.value.path().read_bytes())
-        expect(page.locator(".paper")).to_contain_text("Retain <text> & numbers")
+        expect(page.locator("#dialog .paper")).to_contain_text("Retain <text> & numbers")
         page.screenshot(path=str(output / f"studio-editor-{kind}.png"))
         page.get_by_role("button", name="Replace attachment").click()
         expect(page.locator(".file-chip")).to_have_count(1)
@@ -296,7 +296,7 @@ def test_studio_web_and_documents(browser_server, kind, width):
         with page.expect_download() as sheet:
             page.get_by_role("button", name="Save Excel").click()
         upload("table.xlsx", sheet.value.path().read_bytes())
-        expect(page.locator(".paper")).to_contain_text("Count")
+        expect(page.locator("#dialog .paper")).to_contain_text("Count")
         page.locator("#close").click()
         expect(page.locator(".file-chip")).to_have_count(2)
         page.locator("#handoff").click()
@@ -597,4 +597,71 @@ def test_reader_selection_and_page(browser_server):
         address.press("Enter")
         expect(pane.locator(".pane-note")).to_contain_text("Reader unavailable")
         expect(body).not_to_be_visible()
+        browser.close()
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_document_revisions(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        sent = []
+
+        def run(route):
+            sent.append(route.request.post_data_json)
+            value = {
+                1: "# Report\n\nA long introduction.",
+                2: "No change is needed.",
+                3: "```document\n# Revision\n\nShort.\n```",
+                4: "# Revision\n\nShort.",
+                5: "# Stale\n\nToo late.",
+                6: "```document\nunfinished",
+            }[len(sent)]
+            route.fulfill(body=json.dumps({"text": value}) + '\n{"done":true}\n')
+
+        page.route("**/api/admin/studio/run", run)
+
+        def ask(text):
+            page.locator("#prompt").fill(text)
+            page.locator("#send").click()
+            expect(page.locator("#send")).to_have_accessible_name("Send message")
+
+        ask("Draft a report")
+        page.get_by_role("button", name="Document", exact=True).click()
+        panel = page.locator("#files-pane")
+        expect(panel).to_be_visible()
+        expect(page.locator("#prompt")).to_be_visible()
+        paper = panel.locator(".paper")
+        expect(paper).to_contain_text("A long introduction.")
+        panel.get_by_role("button", name="Edit", exact=True).click()
+        editor = panel.get_by_label("Document text")
+        editor.fill("My edited text")
+        panel.get_by_role("button", name="Revise with chat").click()
+        expect(page.locator("#revision")).to_be_visible()
+        ask("Any recommendations?")
+        assert "My edited text" in sent[-1]["messages"][-1]["content"]
+        apply = page.get_by_role("button", name="Apply revision")
+        expect(apply).to_have_count(0)
+        expect(editor).to_have_value("My edited text")
+        ask("Shorten the introduction")
+        assert "My edited text" in sent[-1]["messages"][-1]["content"]
+        page.get_by_role("button", name="Dismiss revision").click()
+        expect(editor).to_have_value("My edited text")
+        ask("Rewrite the document")
+        apply.click()
+        expect(paper).to_contain_text("Short.")
+        panel.get_by_role("button", name="Undo", exact=True).click()
+        expect(paper).to_contain_text("My edited text")
+        ask("Revise this draft")
+        panel.get_by_role("button", name="Edit", exact=True).click()
+        editor.fill("Later edit")
+        apply.click()
+        expect(page.locator("#notice")).to_contain_text("document changed")
+        expect(editor).to_have_value("Later edit")
+        ask("Expand this paragraph")
+        expect(apply).to_have_count(0)
+        expect(editor).to_have_value("Later edit")
+        panel.get_by_role("button", name="Attach to chat").click()
+        expect(page.locator("#attachments")).to_contain_text("Response.md")
         browser.close()

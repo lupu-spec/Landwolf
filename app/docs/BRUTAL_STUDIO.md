@@ -95,7 +95,18 @@ text for the pending file. Replacing a file leaves the original on your device.
   Each send accepts up to 10 files and 20 MB of file data. Models can have lower
   limits. Documents are read locally. Sending shares their extracted text with
   the chosen model. Images and videos use the model’s existing media limits.
-- Use **Document** below a reply to edit and preview it. Choose a format and
+- **Document** opens a reply in Files. **Revise with chat** targets the open
+  document in the composer. Type an instruction and check the revision chip
+  before Send. Direct requests such as “shorten the introduction” also
+  target the visible editor. Remove the chip to send a regular message.
+  The current text goes with the instruction as Markdown.
+- Read the answer first. **Apply revision** accepts a complete document block
+  or a Markdown rewrite with a heading and body. Ordinary discussion and
+  interrupted or truncated answers have no Apply action. **Dismiss revision**
+  leaves the document alone. Changes to the editor prevent a stale rewrite
+  from applying. **Undo** restores the last pre-application text while the
+  editor remains open. Save a copy before switching documents.
+- Choose a format and
   **Save** for Word, Markdown, plain text, or **Print / PDF** through the print
   dialog. Word exports keep basic headings and paragraphs. Save a response
   table as Excel or CSV, or copy and download a fenced code block.

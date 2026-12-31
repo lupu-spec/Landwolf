@@ -1,5 +1,13 @@
 # LandWolf verification
 
+## Studio gap wave 3 — Documents (review branch)
+
+Local format, lint, types, frontend units, 60 Studio API cases, build and eight
+Chromium flows passed. The editor flow checks explicit and composer revisions,
+discussion, dismiss, apply, undo, changed text and incomplete output. The
+document suite opens the pane, round-trips Word, exports the table, and checks
+attachment replacement. The PR gates cover WebKit and the full suite.
+
 ## Studio gap wave 2 — Reader (review branch)
 
 Local format, lint, types, frontend units, 60 Studio API cases and the build

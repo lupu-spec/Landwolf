@@ -122,6 +122,7 @@ export class Pane {
     if (dock.active === this) dock.active = undefined;
     this.node.hidden = true;
     this.body.querySelector("iframe")?.remove();
+    if (focus) this.node.dispatchEvent(new Event("paneclose"));
     this.trigger.setAttribute("aria-expanded", "false");
     if (!this.destroyed) {
       layout();
@@ -192,6 +193,8 @@ export class Pane {
       this.trigger.setAttribute("aria-controls", this.node.id);
       this.trigger.setAttribute("aria-expanded", "false");
     }
+    if (closing && !this.destroyed)
+      this.node.dispatchEvent(new Event("paneclose"));
     if (!closing && !win.closed) win.close();
   }
   private dock() {
