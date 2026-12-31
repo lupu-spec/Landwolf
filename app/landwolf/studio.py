@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import hmac
 import json
 import time
 from collections.abc import AsyncIterator
@@ -216,11 +217,25 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
             Path(__file__).parent / "static" / "studio.html", media_type="text/html"
         )
 
-    def authorize_owner(request: Request) -> None:
+    def authorize_owner(request: Request) -> str:
         with factory() as db:
             owner = admin.require_owner(request, db, settings, write=True)
             limit = 12 if request.url.path.endswith(("/run", "/search", "/read")) else 80
             auth.limit(db, f"studio:{request.url.path}:{owner.id}", limit)
+            return owner.id
+
+    @app.post(PREFIX + "/storage")
+    def storage(
+        request: Request, owner: Annotated[str, Depends(authorize_owner)]
+    ) -> dict[str, str]:
+        # Separate the local encryption key from authentication credentials. A new login
+        # cannot unlock an abandoned browser snapshot, even for the same account.
+        label = ("studio-local-v1/" + owner).encode()
+        session = request.state.login.token_hash.encode()
+        return {
+            "owner": hashlib.sha256(label).hexdigest(),
+            "key": hmac.digest(session, label, "sha256").hex(),
+        }
 
     @app.post(PREFIX + "/read", dependencies=[Depends(authorize_owner)])
     async def read(body: studio_read.Read) -> dict[str, str | bool]:

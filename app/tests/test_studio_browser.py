@@ -67,7 +67,7 @@ def test_studio(browser_server, kind, width):
         expect(page.get_by_role("link", name="Open LandWolf AI Studio")).to_be_visible()
         page.get_by_role("link", name="Open LandWolf AI Studio").click()
         expect(page.locator("#context")).to_have_text("1M context")
-        expect(page.locator("#prompt")).to_have_value("")
+        expect(page.locator("#prompt")).to_have_value("Review my patch")
         if width < 800:
             page.locator("#expand").click()
         page.locator("#logout").click()
@@ -122,6 +122,12 @@ def test_studio_stream_and_handoff(browser_server):
         assert sent[0]["max_tokens"] == 8192
         assert sent[1]["model"] == "glm-5.4-uncensored" and len(sent[1]["messages"]) == 3
         assert "fixture" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
+        rows = page.evaluate(STUDIO_ROWS)
+        assert len(rows) == 1 and rows[0]["fields"] == ["data", "iv"] and not rows[0]["containsKey"]
+        page.unroute("**/api/admin/studio/models")
+        page.reload()
+        expect(page.locator(".assistant")).to_have_count(2)
+        expect(page.locator("#connection")).to_have_text("Connect API")
         browser.close()
 
 
@@ -664,4 +670,114 @@ def test_document_revisions(browser_server):
         expect(editor).to_have_value("Later edit")
         panel.get_by_role("button", name="Attach to chat").click()
         expect(page.locator("#attachments")).to_contain_text("Response.md")
+        browser.close()
+
+
+STUDIO_ROWS = """async () => {
+  const db = await new Promise((resolve,reject)=>{
+    const open=indexedDB.open('landwolf-studio');
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+  });
+  try {
+    if(!db.objectStoreNames.contains('workspace')) return [];
+    return await new Promise((resolve,reject)=>{
+      const req=db.transaction('workspace').objectStore('workspace').getAll();
+      req.onsuccess=()=>resolve(req.result.map(row=>({
+        fields:Object.keys(row).sort(),size:row.data.byteLength,
+        containsKey:JSON.stringify(row).includes('fixture') ||
+           new TextDecoder().decode(row.data).includes('fixture')
+      })));
+      req.onerror=()=>reject(req.error);
+    });
+  } finally {db.close()}
+}"""
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_studio_local_work(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        page.route(
+            "**/api/admin/studio/run",
+            lambda route: route.fulfill(body='{"text":"Durable answer"}\n{"done":true}\n'),
+        )
+        page.locator("#picker").click()
+        page.locator(".model-row button").filter(has_text="GLM 5.4").click()
+        page.locator("#controls").click()
+        page.get_by_label("Max output tokens").fill("4096")
+        page.get_by_label("System prompt").fill("Tab-only instructions")
+        page.get_by_role("button", name="Save settings").click()
+        prompt = page.locator("#prompt")
+        prompt.fill("First turn")
+        page.locator("#send").click()
+        expect(page.locator(".assistant")).to_contain_text("Durable answer")
+        prompt.fill("Unsent draft")
+        page.locator("#web-search").click()
+        page.locator("#query").fill("Public terms")
+        page.locator("#show-files").click()
+        panel = page.locator("#files-pane")
+        panel.get_by_role("button", name="New document").click()
+        editor = panel.get_by_label("Document text")
+        editor.fill("Saved version")
+        panel.get_by_label("Save format").select_option("tab")
+        panel.get_by_role("button", name="Save", exact=True).click()
+        editor.fill("Work in progress")
+        page.reload()
+        expect(page.locator(".assistant")).to_contain_text("Durable answer")
+        expect(prompt).to_have_value("Unsent draft")
+        expect(page.locator("#model-name")).to_have_text("GLM 5.4")
+        expect(page.locator("#query")).to_have_value("Public terms")
+        expect(editor).to_have_value("Work in progress")
+        page.once("dialog", lambda d: d.accept())
+        panel.get_by_role("button", name="All files").click()
+        expect(panel).to_contain_text("Untitled.md")
+        panel.get_by_role("button", name="Close Files").click()
+        page.locator("#controls").click()
+        expect(page.get_by_label("Max output tokens")).to_have_value("4096")
+        expect(page.get_by_label("System prompt")).to_have_value("")
+        page.locator("#close").click()
+        assert len(page.evaluate(STUDIO_ROWS)) == 1
+        page.locator("#clear-studio").click()
+        expect(prompt).to_have_value("Unsent draft")
+        page.once("dialog", lambda d: d.accept())
+        with page.expect_navigation():
+            page.locator("#clear-studio").click()
+        expect(page.locator("#rail:not([inert])")).to_have_count(1)
+        expect(prompt).to_have_value("")
+        expect(page.locator("#history")).to_contain_text("No chats")
+        assert not page.evaluate(STUDIO_ROWS)
+        prompt.fill("Clear me on logout")
+        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        page.locator("#logout").click()
+        expect(page).to_have_url(browser_server[0] + "/")
+        assert not page.evaluate(STUDIO_ROWS)
+        browser.close()
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_studio_other_owner_and_session_loss(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        prompt = page.locator("#prompt")
+        prompt.fill("Original owner draft")
+        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        page.route(
+            "**/api/admin/studio/storage",
+            lambda r: r.fulfill(json={"owner": "b" * 64, "key": "a" * 64}),
+        )
+        page.reload()
+        expect(page.locator("#rail:not([inert])")).to_have_count(1)
+        expect(prompt).to_have_value("")
+        assert not page.evaluate(STUDIO_ROWS)
+        prompt.fill("Different owner")
+        page.wait_for_function("async()=> (await (" + STUDIO_ROWS + ")()).length===1")
+        page.route("**/api/admin/studio/run", lambda r: r.fulfill(status=403, json={}))
+        page.locator("#send").click()
+        expect(page).to_have_url(browser_server[0] + "/")
+        assert not page.evaluate(STUDIO_ROWS)
         browser.close()

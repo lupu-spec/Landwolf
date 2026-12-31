@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { element as el } from "./dom";
 import { Pane } from "./studio-pane";
+import type { Work } from "./studio-store";
 import { markdown } from "./studio-markdown";
 import {
   actions,
@@ -155,7 +156,7 @@ export function editor(
     ["pdf", "Print / PDF"],
     ["md", "Markdown"],
     ["txt", "Plain text"],
-    ["tab", "Keep in this tab"],
+    ["tab", "Keep in Documents"],
   ] as const)
     format.add(new Option(label, v));
   function save() {
@@ -167,7 +168,7 @@ export function editor(
         return info("Keep drafts under 500,000 characters.");
       const index = original ? drafts.indexOf(original) : -1;
       if (index < 0 && drafts.length >= 20)
-        return info("Remove a tab draft first. You can keep up to 20.");
+        return info("Remove a document draft first. You can keep up to 20.");
       const draft = new File([text], base + ".md", { type: "text/markdown" });
       if (index >= 0) drafts.splice(index, 1, draft);
       else drafts.unshift(draft);
@@ -176,7 +177,7 @@ export function editor(
         name.defaultValue = name.value;
         body.defaultValue = body.value;
       }
-      info("Saved to Documents in this tab until you leave.");
+      info("Saved to Documents.");
       return;
     }
     if (format.value === "pdf") {
@@ -244,7 +245,13 @@ export function editor(
   if (target)
     tools.append(button("Revise with chat", target.revise, "subtle"), undo);
   return {
-    snapshot: () => ({ name: filename(), text: body.value }),
+    snapshot: () => ({
+      name: filename(),
+      text: body.value,
+      editing: !body.hidden,
+      draftIndex: original ? drafts.indexOf(original) : -1,
+    }),
+    edit: () => switchView("Edit"),
     resetUndo,
     apply(text: string) {
       previous = body.value;
@@ -299,9 +306,12 @@ export function filesPane(
   files: () => FileSet,
   attach: (list: File[], original?: File) => boolean,
   targetDocument: (revision?: Revision) => void,
+  save: () => void,
 ) {
   const pane = new Pane("Files", check);
   const body = pane.body;
+  for (const event of ["click", "input", "paneopen", "paneclose"])
+    pane.node.addEventListener(event, () => queueMicrotask(save));
   const input = el("input");
   input.type = "file";
   input.multiple = true;
@@ -395,7 +405,7 @@ export function filesPane(
             if (index >= 0) drafts.splice(index, 1);
             list();
           });
-          remove.ariaLabel = "Delete tab draft " + file.name;
+          remove.ariaLabel = "Delete document draft " + file.name;
           row.append(remove);
         }
         section.append(row);
@@ -403,7 +413,7 @@ export function filesPane(
       body.append(section);
     };
     group("Attached", set.pending, true);
-    group("Drafts in this tab", drafts);
+    group("Documents", drafts);
     group("Files in this chat", set.sent);
     group("Replies", set.replies);
     if (!body.querySelector(".pane-files")) {
@@ -423,11 +433,15 @@ export function filesPane(
       el(
         "small",
         "file-help",
-        "PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text and code. Up to 10 files and 20 MB per message. Download drafts before leaving.",
+        "PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text and code. Up to 10 files and 20 MB per message. Download drafts before signing out.",
       ),
     );
   }
-  async function openFile(file?: File, replace = false) {
+  async function openFile(
+    file?: File,
+    replace = false,
+    restored?: Work["editor"],
+  ) {
     clear();
     active = true;
     current = file;
@@ -457,11 +471,11 @@ export function filesPane(
     try {
       const notice = el("small", "", "Reading in this tab…");
       body.append(notice);
-      const value = file ? await readText(file) : "";
+      const value = restored?.text ?? (file ? await readText(file) : "");
       if (!body.contains(notice)) return;
       notice.remove();
       opened = editor(
-        file?.name || "Untitled",
+        restored ? restored.name + ".md" : file?.name || "Untitled",
         value,
         (f) => add([f], replace ? file : undefined),
         file,
@@ -485,10 +499,12 @@ export function filesPane(
           },
         },
       );
+      if (restored?.editing) opened.edit();
       const input = body.querySelector("input")!;
       input.defaultValue = input.value;
       const textarea = body.querySelector("textarea")!;
-      textarea.defaultValue = textarea.value;
+      textarea.defaultValue = restored ? "" : textarea.value;
+      save();
     } catch (e) {
       if (current === file) {
         body.querySelector("small")?.remove();
@@ -500,6 +516,19 @@ export function filesPane(
     if (!active) list();
   });
   return {
+    state() {
+      return {
+        drafts: [...drafts],
+        editor: opened?.snapshot(),
+        visible: !pane.node.hidden,
+      };
+    },
+    async restore(work: Work) {
+      drafts.splice(0, drafts.length, ...work.drafts);
+      if (work.editor)
+        await openFile(drafts[work.editor.draftIndex], false, work.editor);
+      if (work.pane === "files") pane.show();
+    },
     response(text: string) {
       if (active && !canLeave()) return;
       pane.show();

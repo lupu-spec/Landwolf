@@ -34,3 +34,32 @@ test("external content only becomes plain text for review", () => {
   assert.throws(() => incoming("a".repeat(500001)));
   assert.throws(() => incoming("   "));
 });
+
+import { fitChats } from "../web/studio-history.ts";
+test("newest chats fit by UTF-8 bytes, including delimiters, with named omissions", async () => {
+  const items = ["🐺", "new", "old"];
+  const fit = (bytes) =>
+    fitChats(
+      items,
+      bytes,
+      async (x) => x,
+      (x) => x,
+      () => true,
+    );
+  assert.deepEqual(await fit(12), {
+    chats: items.slice(0, 2),
+    omitted: ["old"],
+  });
+  assert.deepEqual(await fit(11), { chats: ["🐺"], omitted: ["new", "old"] });
+  assert.deepEqual(await fit(0), { chats: [], omitted: items });
+  assert.equal(
+    await fitChats(
+      items,
+      12,
+      async (x) => x,
+      (x) => x,
+      () => false,
+    ),
+    undefined,
+  );
+});

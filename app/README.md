@@ -4,7 +4,8 @@
 Use Web for a one-message web or news search. Files and Browser dock beside chat
 or pop out separately. Reader can attach public page text or a selection
 for the next Send. Drive browser shares a reviewed page with chat and lets
-the owner approve individual actions on a connected tab.
+the owner approve individual actions on a connected tab. Encrypted local history
+lasts until sign-out or Clear Studio data. The tab API key clears on reload.
 
 ## Owner-approved factory runs (v0.21.0 candidate)
 

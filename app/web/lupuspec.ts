@@ -1,3 +1,4 @@
+import { wipeStudio } from "./studio-privacy";
 import { releaseCards, type Delivery } from "./releases";
 /** Customer API only. Shared CRM, costs and factory credentials never enter this bundle. */
 import { byId, element } from "./dom";
@@ -404,6 +405,7 @@ byId("signout-nav").addEventListener("click", async () => {
   panel("signin");
   try {
     await api("/api/auth/logout", "POST", {});
+    void wipeStudio();
     session = { authenticated: false };
     showSession();
   } catch (e) {

@@ -213,7 +213,7 @@ export function settings(
       el(
         "small",
         "",
-        "Output limits include reasoning tokens. Settings apply to this model in this tab.",
+        "Output limits include reasoning tokens. Output settings apply to this model. System prompts stay in this tab.",
       ),
     );
   } else {
