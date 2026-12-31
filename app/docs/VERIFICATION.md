@@ -37,6 +37,13 @@ waited for the committed write and reloaded successfully with the draft,
 Reader attachment and no extra site request. Browsers can suppress warnings.
 The saved indicator is the completion signal.
 
+Two CI runs of the same persistence commit disagreed on a Dock click. The
+pop-out can close before Playwright acknowledges the click. The test now
+requires that the original button was actionable, the popup actually closed,
+the dock is visible with its pop-out control and the file text or browser
+results survived. It accepts only the target-close error during dispatch of
+the click. Both pane flows passed in Chromium and WebKit. No runtime change.
+
 The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
 See the fifth PR's audit return for the ordered final commands and cross-engine,
 disposable PostgreSQL and security results. Production owner login, actual
