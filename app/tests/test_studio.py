@@ -77,14 +77,24 @@ def upstream(monkeypatch):
 def test_no_anonymous_access(client):
     response = client.get("/studio", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/?open=studio"
-    for path, body in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+    for path, body in (
+        ("/models", {}),
+        ("/run", BODY),
+        ("/job", JOB),
+        ("/search", {"query": "test"}),
+    ):
         assert client.post(BASE + path, json=body).status_code == 401
 
 
 def test_no_customer_access(client, signed_in, upstream):
     client.app.state.settings.owner_account_id = "00000000-0000-0000-0000-000000000001"
     assert client.get("/studio").status_code == 403
-    for path, body in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+    for path, body in (
+        ("/models", {}),
+        ("/run", BODY),
+        ("/job", JOB),
+        ("/search", {"query": "test"}),
+    ):
         assert client.post(BASE + path, headers=signed_in, json=body).status_code == 403
     assert not upstream
 
@@ -95,7 +105,12 @@ def test_csrf_and_missing_key(client, owner_signed_in, upstream):
         {"X-CSRF-Token": ""},
         {"X-LandWolf-Client": ""},
     ):
-        for path, data in (("/models", {}), ("/run", BODY), ("/job", JOB)):
+        for path, data in (
+            ("/models", {}),
+            ("/run", BODY),
+            ("/job", JOB),
+            ("/search", {"query": "test"}),
+        ):
             assert (
                 client.post(BASE + path, headers=owner_signed_in | headers, json=data).status_code
                 == 403
@@ -350,3 +365,64 @@ def test_search_unavailable_prevents_inference(
     assert reply.status_code == 502
     assert "test terms" not in reply.text and "fixture" not in reply.text
     assert len(calls) == 1 and not any(r.method == "POST" for r in upstream)
+
+
+def test_owner_browser_search_is_independent(client, owner_signed_in, upstream, monkeypatch):
+    calls = []
+
+    async def lookup(spec):
+        calls.append(spec.model_dump())
+        return [{"title": "District", "url": "https://example.org/", "date": "", "snippet": "Map"}]
+
+    monkeypatch.setattr(studio.studio_search, "lookup", lookup)
+    response = client.post(
+        BASE + "/search", headers=owner_signed_in, json={"query": " public maps "}
+    )
+    assert response.status_code == 200
+    assert response.json()["sources"][0]["snippet"] == "Map"
+    assert response.headers["cache-control"] == "no-store"
+    for body in ({"query": ""}, {"query": "test", "messages": []}, {"query": "x" * 301}):
+        assert client.post(BASE + "/search", headers=owner_signed_in, json=body).status_code == 422
+    assert calls == [{"query": "public maps", "scope": "web"}]
+    assert not upstream
+    policy = client.get("/studio").headers["content-security-policy"]
+    assert "frame-src https:" in policy
+    assert "frame-ancestors 'none'" in policy and "script-src 'self'" in policy
+    assert "frame-src https:" not in client.get("/").headers["content-security-policy"]
+
+
+def test_browser_context_and_action_guidance(client, owner_signed_in, upstream, monkeypatch):
+    async def lookup(spec):
+        assert spec.query == "public sources"
+        return [
+            {"title": "Public", "url": "https://example.org/public", "snippet": "Study", "date": ""}
+        ]
+
+    monkeypatch.setattr(studio.studio_search, "lookup", lookup)
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+    page = {
+        "title": "Survey",
+        "url": "https://maps.example.org/parcels",
+        "snippet": "Recorded easement",
+    }
+    spec = BODY | {"browser": True, "pages": [page]}
+    for patch in (
+        {"browser": False},
+        {"model": "pinkcherry-1.8"},
+        {"pages": [page] * 11},
+        {"pages": [page | {"url": "javascript:alert(1)"}]},
+        {"pages": [page | {"url": "https://maps.example.org/?private=1"}]},
+        {"pages": [page | {"url": "https://example.org/#private"}]},
+        {"pages": [page | {"extra": 1}]},
+    ):
+        assert client.post(BASE + "/run", headers=headers, json=spec | patch).status_code == 422
+    for extra in ({}, {"search": {"query": "public sources"}}):
+        response = client.post(BASE + "/run", headers=headers, json=spec | extra)
+        assert response.status_code == 200
+        sources = json.loads(response.text.splitlines()[0])["sources"]
+        assert sources[0] == page | {"date": "Shared page"} and len(sources) == 1 + len(extra)
+        data = json.loads(upstream[-1].content)
+        assert "pages" not in data and "browser" not in data
+        instructions = data["messages"][0]["content"]
+        assert "human approval" in instructions and "untrusted" in instructions
+        assert "Recorded easement" in data["messages"][-1]["content"]

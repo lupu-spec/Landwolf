@@ -98,6 +98,77 @@ text for the pending file. Replacing a file leaves the original on your device.
   your pending message. Download a local copy before reloading or leaving.
 
 
+## Work beside chat
+
+Select **Files** or **Browser** in the header. Drag the divider or focus it
+and use the left and right arrows. On smaller screens the active pane fills
+the window. Use the diagonal arrow to pop it out and the panel icon to dock
+it again. You can put Files and Browser in separate windows and keep chat
+open. Keep Studio open while working. Closing a pane keeps its work in this
+tab. Reloading or leaving Studio clears its state and closes the pop-outs.
+
+**Files** includes drafts, attachments and text replies in the current
+conversation. Open a file to work in the editor. Drop another file on the
+pane or select **Add files**. **Attach to chat** adds a copy to the draft.
+
+**Browser** opens links from **View in Browser**, searches Web or News
+without calling a model, and previews public HTTPS addresses. Its history
+covers the addresses and searches you open in the pane. The site controls
+whether it can be framed. The preview is sandboxed and cannot read your
+other tabs. Choose **Open in Chrome**, **Open in Edge** or **Open in Safari**
+for a normal tab in the current profile. Other profiles and private windows
+have separate sign-ins. LandWolf does not import cookies or passwords.
+
+## Steer the browser from chat
+
+1. Expand **Browser → Drive browser**. Paste or drop selected text, or
+   review the displayed search excerpts. The site preview cannot supply
+   a private page’s text automatically. For a live tab, connect the optional
+   helper below. Check the text, address and included control labels.
+2. Choose **Use in chat**. You can attach a second page or a file before
+   sending. Ask a chat model a question or give an instruction such as
+   “Find the zoning map and compare the legend with my parcel notes.”
+   The model receives only the reviewed browser material alongside the
+   normal chat context. It can propose one action at a time. A model may
+   answer in prose instead. Only recognized steps have an approval button.
+3. Check the destination and proposed action. **Approve step** runs one
+   action. Review the result in Browser and choose **Use in chat** again.
+   **Approve and continue** on a connected tab also shares the next visible
+   view and controls with the same model for one more billable reply.
+   The next step still needs approval. Changes to the chat or pending draft
+   can stop continuation. **Dismiss** leaves the page alone.
+4. Searches and opening HTTPS addresses use the Studio pane. Click, fill
+   and scroll act on a connected tab. The helper reads a bounded view of
+   top-level text and up to 40 supported controls. It skips form values,
+   limits typing to short text and search fields, and filters common
+   sensitive controls. This cannot identify every consequential action.
+   Never connect sensitive pages. Check actions before approval. A site may
+   block a synthetic click or update slowly. Use **Read tab** to refresh.
+   A page change or lost connection can interrupt the result after an action
+   has run. Check the actual tab before retrying.
+5. **Disconnect** ends the link. It also expires after 30 minutes. Connect
+   again after crossing sites or reloading Studio. Shared text remains in
+   the chat and can be included in handoffs. Review exports carefully.
+
+### Connect one tab
+
+On desktop Chrome or Edge, download the [LandWolf Browser helper](https://landwolf.ai/assets/landwolf-browser.zip).
+Unzip it and use **Extensions → Developer mode → Load unpacked** to select
+the extracted folder. Reload Studio. Open one signed-in Studio tab and a
+separate HTTPS site in the same browser window. On that site, select
+**LandWolf Browser → Connect tab**. Return to Studio to review the view.
+The helper targets the production Studio only. Its permissions cover the
+Studio site, the one tab activated by the user, script execution there and
+session storage for the temporary connection. No background page crawling.
+
+Safari can open signed-in sites, share pasted selections and use the Studio
+pane without a helper. Direct control requires a signed Safari Web Extension.
+The [Safari source](https://landwolf.ai/assets/landwolf-safari-source.zip)
+is converter input. On a Mac with Xcode, unzip the folder and run
+`xcrun safari-web-extension-converter /path/to/extracted-folder`. Select a
+signing team, build the app and enable the extension in Safari. This source
+has not been signed, published or tested on an Apple device.
+
 ## Move work between tools
 
 Use **Handoff → Export**, choose Codex or ChatGPT, add a next step and review the

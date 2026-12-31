@@ -1,0 +1,319 @@
+import { element as el } from "./dom";
+import { drive } from "./studio-drive";
+import { Pane } from "./studio-pane";
+import { actions, button, link, icon } from "./studio-ui";
+import type { Source } from "./studio-markdown";
+
+type Visit =
+  | { url: string; title: string }
+  | { query: string; sources: Source[]; scope: string };
+type Lookup = (
+  query: string,
+  scope: string,
+  signal: AbortSignal,
+) => Promise<Source[]>;
+
+// No proxy. Only a user gesture opens a site, directly in the current browser.
+function destination(input: string) {
+  try {
+    if (!input || input.length > 4096 || /[\\\s]/.test(input)) return;
+    const url = new URL(
+      /^https:\/\//i.test(input) ? input : "https://" + input,
+    );
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.hostname === location.hostname ||
+      !/^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(url.hostname) ||
+      /\.(local|localhost|internal|lan|home)$/i.test(url.hostname)
+    )
+      return;
+    return url;
+  } catch {
+    return;
+  }
+}
+function browserName() {
+  const ua = navigator.userAgent;
+  if (/Edg(e|A|iOS)?\//.test(ua)) return "Edge";
+  if (/(Chrome|CriOS)\//.test(ua)) return "Chrome";
+  if (/Version\/.+Safari\//.test(ua)) return "Safari";
+  return "browser";
+}
+export function browserPane(
+  check: () => void,
+  lookup: Lookup,
+  add: (text: string) => boolean,
+  attach: (f: File) => boolean,
+) {
+  const pane = new Pane("Browser", check);
+  const address = el("input"),
+    scope = el("select"),
+    view = el("div", "browse-view");
+  const name = browserName();
+  address.placeholder = "Search or enter an HTTPS address";
+  address.ariaLabel = "Search or enter an HTTPS address";
+  address.autocomplete = "off";
+  address.spellcheck = false;
+  address.maxLength = 4096;
+  address.enterKeyHint = "go";
+  scope.ariaLabel = "Browser search index";
+  scope.add(new Option("Web", "web"));
+  scope.add(new Option("News", "news"));
+  let pending: AbortController | undefined;
+  let sources: Source[] = [];
+  const history: Visit[] = [];
+  let pos = -1;
+  const back = button("←", () => {
+    if (pos >= 0) {
+      pos--;
+      paint();
+    }
+  });
+  const next = button("→", () => {
+    if (pos + 1 < history.length) {
+      pos++;
+      paint();
+    }
+  });
+  const refresh = button("↻", () => {
+    const item = history[pos];
+    if (item && "query" in item) void search(item.query, item.scope, true);
+    else paint();
+  });
+  back.title = back.ariaLabel = "Back";
+  next.title = next.ariaLabel = "Forward";
+  refresh.title = refresh.ariaLabel = "Reload";
+  const go = button("Go", navigate, "primary");
+  const controls = actions(
+    back,
+    next,
+    refresh,
+    button("Chat sources", () => {
+      pos = -1;
+      paint();
+    }),
+    scope,
+  );
+  controls.classList.add("browser-controls");
+  const bar = el("div", "browse-address");
+  bar.append(address, go);
+  address.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.isComposing) navigate();
+  };
+  pane.body.append(controls, bar);
+  const controller = drive(
+    pane,
+    attach,
+    () => {
+      const item = history[pos];
+      if (item && "url" in item) {
+        const url = new URL(item.url);
+        return { title: item.title, url: url.origin + url.pathname, text: "" };
+      }
+      return {
+        title: item?.query || "Chat sources",
+        url: "",
+        text: (item?.sources || sources)
+          .map((s) => [s.title, s.url, s.snippet].join("\n"))
+          .join("\n\n"),
+      };
+    },
+    destination,
+    (url) => visit({ url, title: new URL(url).hostname }),
+    (terms) => {
+      address.value = terms;
+      scope.value = "web";
+      disclose();
+      void search(terms, "web");
+    },
+  );
+  pane.body.append(view);
+  function stop() {
+    pending?.abort();
+    pending = undefined;
+    pane.note.textContent = "";
+  }
+  function visit(item: Visit, replace = false) {
+    if (!replace) {
+      history.splice(pos + 1);
+      history.push(item);
+      if (history.length > 30) history.shift();
+      pos = history.length - 1;
+    } else history[pos] = item;
+    paint();
+  }
+  async function search(query: string, scope: string, replace = false) {
+    if (!query || query.length > 300) {
+      pane.note.textContent =
+        "Enter up to 300 characters of public search terms.";
+      return;
+    }
+    stop();
+    const request = new AbortController();
+    pending = request;
+    pane.note.textContent = "Sniffing out sources…";
+    try {
+      const results = await lookup(query, scope, request.signal);
+      if (pending === request)
+        visit({ query, scope, sources: results }, replace);
+    } catch {
+      if (pending === request)
+        pane.note.textContent = "No usable results. Try another search.";
+    }
+  }
+  function navigate() {
+    const value = address.value.trim();
+    const url = destination(value);
+    if (url) visit({ url: url.href, title: url.hostname });
+    else if (
+      /^[a-z][a-z0-9+.-]*:|^\/|^[^\s]*[.@\\]|^localhost\b/i.test(value)
+    ) {
+      pane.note.textContent =
+        "Enter a public HTTPS address without sign-in details or a custom port.";
+    } else void search(value, scope.value);
+  }
+  function preview(source: Source) {
+    const url = destination(source.url);
+    if (!url) {
+      pane.note.textContent = "Only public HTTPS sites can be previewed.";
+      return;
+    }
+    visit({ url: url.href, title: source.title });
+  }
+  function showSite(item: { url: string; title: string }) {
+    const frame = el("iframe");
+    frame.title = "Website preview";
+    frame.referrerPolicy = "no-referrer";
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.src = item.url;
+    const external = link("Open in " + name, item.url);
+    external.className = "primary";
+    external.append(icon("go"));
+    const cite = button(
+      "Add link to chat",
+      () => {
+        if (add([item.title, item.url].join("\n")))
+          pane.note.textContent = "Link added to the chat draft.";
+        else
+          pane.note.textContent =
+            "Finish the current reply or shorten the draft first.";
+      },
+      "subtle",
+    );
+    const source = el("strong", "site-name", new URL(item.url).hostname);
+    view.append(
+      source,
+      actions(external, cite),
+      el(
+        "small",
+        "",
+        "For signed-in pages or a blocked preview, open the site in " +
+          name +
+          ". The link above stays on the original address.",
+      ),
+      frame,
+    );
+  }
+  pane.node.addEventListener("paneopen", () => {
+    const item = history[pos];
+    if (item && "url" in item && !view.querySelector("iframe")) paint(false);
+  });
+  function paint(navigated = true) {
+    stop();
+    const item = history[pos];
+    back.disabled = pos < 0;
+    next.disabled = pos + 1 >= history.length;
+    refresh.disabled = !item;
+    view.replaceChildren();
+    if (navigated) controller.changed();
+    if (item && "url" in item) {
+      address.value = item.url;
+      showSite(item);
+      return;
+    }
+    address.value = item?.query || "";
+    if (item) scope.value = item.scope;
+    view.append(el("h3", "", item ? "Search results" : "Chat sources"));
+    const rows = item?.sources || sources;
+    if (!rows.length) {
+      const start = el("div", "browse-empty");
+      start.append(
+        icon("globe"),
+        el("h3", "", "Browse beside your chat"),
+        el(
+          "p",
+          "",
+          "Search the web, enter a site address or open a source from a reply.",
+        ),
+        el(
+          "p",
+          "",
+          "Choose Open in " +
+            name +
+            " on a page to use this browser’s signed-in session.",
+        ),
+      );
+      view.replaceChildren(start);
+    }
+    for (const entry of rows) {
+      const url = destination(entry.url);
+      if (!url) continue;
+      const row = el("div", "browse-result");
+      const open = button(entry.title, () => preview(entry));
+      open.title = url.href;
+      row.append(
+        el("small", "", [url.hostname, entry.date].filter(Boolean).join(" · ")),
+        open,
+      );
+      if (entry.snippet) row.append(el("p", "", entry.snippet));
+      row.append(
+        link("Open in " + name + " ↗", url.href),
+        button("Add to chat", () => {
+          pane.note.textContent = add(
+            [entry.title, entry.snippet, entry.url].filter(Boolean).join("\n"),
+          )
+            ? "Source added to the chat draft."
+            : "Finish the current reply or shorten the draft first.";
+        }),
+      );
+      view.append(row);
+    }
+  }
+  const privacy = el("small", "browse-privacy");
+  function disclose() {
+    privacy.textContent =
+      "Search terms go to " +
+      (scope.value === "news" ? "Google News" : "Bing") +
+      ". Site addresses open directly.";
+  }
+  scope.onchange = disclose;
+  disclose();
+  bar.after(privacy);
+  paint();
+  return {
+    proposal: controller.proposal,
+    open(source: Source) {
+      pane.show();
+      preview(source);
+    },
+    update(rows: Source[], reset = false) {
+      sources = rows.slice(0, 30);
+      if (reset) {
+        controller.reset();
+        pos = -1;
+        history.length = 0;
+        paint();
+      } else if (pos === -1 && !pending && !address.value) paint(false);
+    },
+    clear() {
+      controller.clear();
+      stop();
+      history.length = 0;
+      sources = [];
+      pane.destroy();
+    },
+  };
+}
