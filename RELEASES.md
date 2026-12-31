@@ -1,5 +1,19 @@
 # LandWolf release log
 
+## v0.28.0 — LandWolf Property Search
+
+[PR #61](https://github.com/lupu-spec/Landwolf/pull/61) brings AI Studio’s
+graphite header, white LandWolf wordmark, blue contours and controls into
+[Property Search](https://landwolf.ai/). The Data source selector now sits
+with the search filters. On phones it has its own row above Search. Auto,
+Light and Dark settings still apply. Photo colors, maps, source warnings,
+print reports, access rules and billing retain their existing behavior.
+
+- Staging `f960ac8aa28efc0f40496b01206307dda4c4b5cb` went live at 2026-12-31 03:44:08 UTC in Render deployment `dep-dcqsugn40ujc73c15pog`.
+- Production `d61309b257c728de40ccf73750a2139694eb84e6` went live at 2026-12-31 03:46:39 UTC in Render deployment `dep-dcqsvk0473hc73c4ncog`.
+
+See [browser, package and deployment checks](app/docs/VERIFICATION.md).
+
 ## v0.27.0 — LandWolf workspace sign-in
 
 [PR #60](https://github.com/lupu-spec/Landwolf/pull/60) adds a workspace
@@ -1047,8 +1061,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.27.0 | `47f915bbd958065cf83c837d4bb73842c5e30469` | 2026-12-30 11:33:53 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.27.0 | `6b5260b1c4c97041f2dfab132aa8a4f4b5d319d5` | 2026-12-30 11:32:04 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.28.0 | `d61309b257c728de40ccf73750a2139694eb84e6` | 2026-12-31 03:46:39 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.28.0 | `f960ac8aa28efc0f40496b01206307dda4c4b5cb` | 2026-12-31 03:44:08 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
