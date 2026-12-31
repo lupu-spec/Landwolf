@@ -1,5 +1,54 @@
 # LandWolf verification
 
+## Studio gap wave 5 — Approved research (review branch)
+
+Final focused local pass before PR submission covered format, lint, types,
+31 frontend units, 61 Studio API tests, production browser build and eleven
+Chromium Studio flows. The public research fixture verifies no action before
+review, trusted clicks, dismiss, repeated context, query isolation, Reader
+attachment without a second model request, failed reads and malformed or
+unavailable controls. The helper fixture still limits continuation to one
+reply. The citation flow exercises the public pane with a blocked preview.
+
+The initial combined local run passed 846 non-browser cases and 14 Studio
+browser cases. CI for wave 1 then rejected Playwright's string-based wait
+under the existing script policy (184 passed, 1 failed). The stream test now
+observes a DOM readiness marker. Local persistence tests use direct asynchronous
+IndexedDB reads with a bounded deadline. All three affected cases passed
+locally after that change. The Studio CSP and runtime code remained unchanged.
+
+An additional immediate-reload check under load exposed a Reader attachment
+write race. Studio now reuses the serialized page text and displays Saved
+locally only after the latest IndexedDB transaction completes. Both Drive
+flows and three supplemental checks passed after that change. The latter cover
+100-message regeneration, cross-tab logout and immediate Reader reload. The
+committed research test now checks the saved attachment, address, absent
+approval card and request counts across reload.
+
+Secretlint flagged a literal invalid Basic authentication URL in the Reader
+fixture. The fixture now constructs the rejected URL with HTTPX. All 15
+invalid-destination cases passed again. Both Reader and the combined branch
+passed the unchanged secret scan. No credentials or scanner exclusions added.
+
+A forced reload while encryption was still pending could interrupt the last
+write under load. The browser now receives a beforeunload warning request
+during that interval. A separate Chromium journey dismissed the real warning,
+waited for the committed write and reloaded successfully with the draft,
+Reader attachment and no extra site request. Browsers can suppress warnings.
+The saved indicator is the completion signal.
+
+Two CI runs of the same persistence commit disagreed on a Dock click. The
+pop-out can close before Playwright acknowledges the click. The test now
+requires that the original button was actionable, the popup actually closed,
+the dock is visible with its pop-out control and the file text or browser
+results survived. It accepts only the target-close error during dispatch of
+the click. Both pane flows passed in Chromium and WebKit. No runtime change.
+
+The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
+See the fifth PR's audit return for the ordered final commands and cross-engine,
+disposable PostgreSQL and security results. Production owner login, actual
+helper accounts, paid XField calls and deployments are outside this review.
+
 ## Studio gap wave 4 — Owner restore (review branch)
 
 Format, lint, types, 31 frontend units, 61 Studio API tests and build passed.

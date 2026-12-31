@@ -1,3 +1,4 @@
+import { sourceFor, restoreSource } from "./studio-drive";
 import { fitChats } from "./studio-history";
 import type { Conversation, Message } from "./studio";
 import type { Model, Settings } from "./studio-ui";
@@ -7,6 +8,11 @@ const limit = 32 * 1024 * 1024;
 const encoder = new TextEncoder();
 const savedFiles = new WeakMap<File, Promise<string>>();
 async function fileData(file: File) {
+  // Browser attachments were just serialized here in the tab. Keep the known
+  // text instead of starting another asynchronous FileReader before navigation.
+  const source = sourceFor(file);
+  if (source?.contents)
+    return { name: file.name, type: file.type, data: "", source };
   let data = savedFiles.get(file);
   if (!data) {
     data = new Promise<string>((resolve, reject) => {
@@ -17,13 +23,19 @@ async function fileData(file: File) {
     });
     savedFiles.set(file, data);
   }
-  return { name: file.name, type: file.type, data: await data };
+  return {
+    name: file.name,
+    type: file.type,
+    data: await data,
+    source,
+  };
 }
 type StoredFile = Awaited<ReturnType<typeof fileData>>;
-function unpack({ name, type, data }: StoredFile) {
+function unpack({ name, type, data, source }: StoredFile) {
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  const file = new File([bytes], name, { type });
+  const file = new File([source?.contents ?? bytes], name, { type });
   savedFiles.set(file, Promise.resolve(data));
+  restoreSource(file, source);
   return file;
 }
 
@@ -50,6 +62,7 @@ async function turn(line: Message) {
     sources,
     mediaPrompt,
     job,
+    research: line.research,
     originals: await Promise.all(originals.map(fileData)),
   };
 }
@@ -59,6 +72,7 @@ async function chat(value: Conversation) {
     draft,
     search,
     model: model.id,
+    fromBrowser: value.fromBrowser,
     files: await Promise.all(files.map(fileData)),
     lines: await Promise.all(lines.map(turn)),
   };
@@ -121,25 +135,28 @@ function restore(data: Snapshot, models: Model[]): Work {
         system: "",
       });
   }
-  const chats = data.chats.map(({ draft, search, files, model, lines }) => ({
-    draft,
-    search,
-    files: files.map(unpack),
-    model: models.find((m) => m.id === model) || models[0]!,
-    lines: lines.map(({ originals, ...line }) => {
-      const files = originals
-        .filter((f) => /^(image|video)\//.test(f.type))
-        .map((f) => "data:" + f.type + ";base64," + f.data);
-      return {
-        ...line,
-        files,
-        originals: originals.map(unpack),
-        note: line.job
-          ? "Result links expire in an hour. Refresh result to renew."
-          : undefined,
-      };
+  const chats = data.chats.map(
+    ({ draft, search, files, model, lines, fromBrowser }) => ({
+      fromBrowser,
+      draft,
+      search,
+      files: files.map(unpack),
+      model: models.find((m) => m.id === model) || models[0]!,
+      lines: lines.map(({ originals, ...line }) => {
+        const files = originals
+          .filter((f) => /^(image|video)\//.test(f.type))
+          .map((f) => "data:" + f.type + ";base64," + f.data);
+        return {
+          ...line,
+          files,
+          originals: originals.map(unpack),
+          note: line.job
+            ? "Result links expire in an hour. Refresh result to renew."
+            : undefined,
+        };
+      }),
     }),
-  }));
+  );
   return {
     chats,
     preferences,
@@ -172,6 +189,7 @@ export async function workspace(
   models: Model[],
   revoked: () => void,
   report: (note: string) => void,
+  progress: (writing: boolean) => void,
 ) {
   if (!/^[a-f0-9]{64}$/.test(grant.key) || !/^[a-f0-9]{64}$/.test(grant.owner))
     throw new Error();
@@ -215,6 +233,7 @@ export async function workspace(
   async function save(value: Work) {
     if (closed) return;
     const ticket = ++version;
+    progress(true);
     try {
       const data: Snapshot = {
         chats: [],
@@ -245,12 +264,16 @@ export async function workspace(
       if (closed || ticket !== version) return;
       const tx = db.transaction(table, "readwrite");
       tx.objectStore(table).put({ iv, data: encrypted }, owner);
-      tx.onabort = () =>
-        report(
-          "Studio could not save locally. Export your work before leaving.",
-        );
+      tx.onabort = () => {
+        if (ticket === version && !closed)
+          report(
+            "Studio could not save locally. Export your work before leaving.",
+          );
+      };
       tx.oncomplete = () => {
-        if (ticket === version && !closed && omitted.length)
+        if (closed || ticket !== version) return;
+        if (!omitted.length) progress(false);
+        else
           report(
             "32 MiB limit. Left out of local history: " + omitted.join(", "),
           );

@@ -299,7 +299,10 @@ def test_search_terms_are_separate(client, owner_signed_in, upstream, monkeypatc
     data = json.loads(upstream[-1].content)
     assert "search" not in data
     assert data["messages"][0]["content"].startswith("Stay brief.")
-    assert "untrusted" in data["messages"][0]["content"]
+    guidance = data["messages"][0]["content"]
+    assert "untrusted" in guidance
+    assert "human approval" in guidance and "Reader" in guidance
+    assert '"action":"search"' in guidance and '"action":"open"' in guidance
     text = data["messages"][-1]["content"][0]["text"]
     assert text.endswith("Private question") and "Details" in text and "Artemis launch" in text
     assert data["messages"][-1]["content"][1]["type"] == "image_url"

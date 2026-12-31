@@ -4,9 +4,8 @@ import { Pane } from "./studio-pane";
 import { actions, button, link, icon } from "./studio-ui";
 import type { Source } from "./studio-markdown";
 
-type Visit =
-  | { url: string; title: string }
-  | { query: string; sources: Source[]; scope: string };
+type Site = { url: string; title: string; readerOnly?: boolean };
+type Visit = Site | { query: string; sources: Source[]; scope: string };
 type Lookup = (
   query: string,
   scope: string,
@@ -135,7 +134,12 @@ export function browserPane(
       };
     },
     destination,
-    (url) => visit({ url, title: new URL(url).hostname }),
+    (url) =>
+      visit(
+        { url, title: new URL(url).hostname, readerOnly: true },
+        false,
+        true,
+      ),
     (terms) => {
       address.value = terms;
       scope.value = "web";
@@ -149,14 +153,14 @@ export function browserPane(
     pending = undefined;
     pane.note.textContent = "";
   }
-  function visit(item: Visit, replace = false) {
+  function visit(item: Visit, replace = false, attachAfter = false) {
     if (!replace) {
       history.splice(pos + 1);
       history.push(item);
       if (history.length > 30) history.shift();
       pos = history.length - 1;
     } else history[pos] = item;
-    paint();
+    paint(true, attachAfter);
     save();
   }
   async function search(query: string, scope: string, replace = false) {
@@ -197,7 +201,7 @@ export function browserPane(
     }
     visit({ url: url.href, title: source.title });
   }
-  function showSite(item: { url: string; title: string }) {
+  function showSite(item: Site, attachAfter: boolean) {
     const frame = el("iframe");
     frame.title = "Website preview";
     frame.referrerPolicy = "no-referrer";
@@ -210,6 +214,7 @@ export function browserPane(
     let blocked = false,
       chosen = false;
     const preview = button("Preview", () => {
+      if (!frame.hasAttribute("src")) frame.src = item.url;
       chosen = true;
       display(false);
     });
@@ -236,8 +241,11 @@ export function browserPane(
     frame.onload = () => window.clearTimeout(timer);
     frame.onerror = fallback;
     display(false);
-    frame.src = item.url;
-    function ask(selection: boolean) {
+    if (item.readerOnly) {
+      frame.hidden = true;
+      pane.note.textContent = "Sniffing out the page text…";
+    } else frame.src = item.url;
+    function ask(selection: boolean, stay = false) {
       if (!article || pending !== request) return;
       let text = article.text;
       if (selection) {
@@ -254,11 +262,14 @@ export function browserPane(
         text = range.toString().trim();
       }
       const url = new URL(article.url);
-      controller.share({
-        title: article.title,
-        url: url.origin + url.pathname,
-        text,
-      });
+      controller.share(
+        {
+          title: article.title,
+          url: url.origin + url.pathname,
+          text,
+        },
+        stay,
+      );
     }
     const selected = button("Ask about selection", () => ask(true));
     // Keep the text range when a pointer presses the toolbar.
@@ -287,7 +298,11 @@ export function browserPane(
         );
         body.textContent = data.text;
         show.disabled = false;
-        if (!data.frame_allowed || blocked) fallback();
+        if (item.readerOnly) {
+          pane.note.textContent = "";
+          if (!chosen) display(true);
+          if (attachAfter && !pane.node.hidden) ask(false, true);
+        } else if (!data.frame_allowed || blocked) fallback();
       })
       .catch(() => {
         if (pending === request)
@@ -323,7 +338,8 @@ export function browserPane(
     const item = history[pos];
     if (item && "url" in item && !view.querySelector("iframe")) paint(false);
   });
-  function paint(navigated = true) {
+  pane.node.addEventListener("paneclose", stop);
+  function paint(navigated = true, attachAfter = false) {
     stop();
     const item = history[pos];
     back.disabled = pos < 0;
@@ -333,7 +349,7 @@ export function browserPane(
     if (navigated) controller.changed();
     if (item && "url" in item) {
       address.value = item.url;
-      showSite(item);
+      showSite(item, attachAfter);
       return;
     }
     address.value = item?.query || "";
@@ -418,7 +434,7 @@ export function browserPane(
     },
     proposal: controller.proposal,
     open(source: Source) {
-      pane.show();
+      pane.show(false);
       preview(source);
     },
     update(rows: Source[], reset = false) {

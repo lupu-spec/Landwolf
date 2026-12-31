@@ -411,6 +411,13 @@ h1 {
   margin: 13px 0 33px;
   text-wrap: balance;
 }
+.chat-status {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  flex-wrap: wrap;
+}
+#save-state,
 #capacity {
   display: block;
   text-align: right;
