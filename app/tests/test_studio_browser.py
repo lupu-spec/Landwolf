@@ -4,10 +4,29 @@ import json
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error, expect, sync_playwright
 from test_browser import browser_server as browser_server
 
 pytestmark = pytest.mark.browser
+
+
+def dock_popup(popup, name, pane):
+    # Dock closes the clicked window. Chromium can report that close before
+    # Playwright acknowledges the click. Require the close AND the visible dock.
+    target = popup.get_by_role("button", name="Dock " + name, exact=True)
+    expect(target).to_be_visible()
+    expect(target).to_be_enabled()
+    with popup.expect_event("close", timeout=5000):
+        try:
+            target.click()
+        except Error as exc:
+            if type(exc).__name__ != "TargetClosedError" or "performing click action" not in str(
+                exc
+            ):
+                raise
+    assert popup.is_closed()
+    expect(pane).to_be_visible()
+    expect(pane.get_by_role("button", name="Pop out " + name, exact=True)).to_be_visible()
 
 
 @pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
@@ -365,7 +384,7 @@ def test_studio_panes(browser_server, kind, width):
         other.get_by_label("Document text").fill("Check frontage.")
         page.locator("#show-browser").click()
         expect(page.locator("#browser-pane")).to_be_visible()
-        other.get_by_role("button", name="Dock Files").click()
+        dock_popup(other, "Files", pane)
         expect(pane.get_by_label("Document text")).to_have_value("Check frontage.")
         pane.get_by_role("button", name="Attach to chat").click()
         expect(pane).to_contain_text("Untitled.md")
@@ -436,7 +455,8 @@ def test_studio_panes(browser_server, kind, width):
         expect(page.locator("#prompt")).to_have_value(
             "County plat\nRecorded plat\nhttps://maps.example.org/plat"
         )
-        pop.get_by_role("button", name="Dock Browser").click()
+        dock_popup(pop, "Browser", panel)
+        expect(panel).to_contain_text("Recorded plat")
         panel.locator(".drive-panel>summary").click()
         panel.get_by_label("Page text to share").fill("Reviewed page text")
         panel.get_by_role("button", name="Use in chat", exact=True).click()
