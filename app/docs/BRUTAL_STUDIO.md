@@ -24,10 +24,17 @@ are required.
    Keep production credentials out of staging, screenshots and chat.
 3. Choose a model from the top left or **Model library**. The arrow alongside
    each model opens its official instructions and code. Chat defaults to
-   Kimi K3.1 Pro when present with a 1,024-token budget including reasoning.
+   Kimi K3.1 Pro when present. The initial limit is 8,192 output tokens or the
+   model limit if lower, including reasoning.
    Settings apply per model for this tab. Increase the output budget if reasoning
    consumes the response. Switching chat models shares earlier chat turns with
    the next selected model on Send. Start a new chat for a clean context.
+   Watch Markdown and citations appear as the reply arrives. Scrolling up
+   pauses following. **Regenerate** replaces the last text answer using the
+   selected chat model, repeating any reviewed search. Failure keeps the old
+   answer. **Edit here** discards the rest of the thread and replaces the
+   draft after confirmation. **Edit in new chat** and **Retry in new chat**
+   preserve the original.
 4. Use **+** for documents, text and code, PNG, JPEG or WebP, or a video on
    supported models. Kimi accepts MP4, MOV or WebM up to five minutes and reads
    frames only. The app limits combined attachments to 20 MB per send and the

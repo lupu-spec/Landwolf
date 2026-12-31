@@ -411,6 +411,17 @@ h1 {
   margin: 13px 0 33px;
   text-wrap: balance;
 }
+#capacity {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px 5px;
+  color: #a8aab1;
+}
+#capacity.warning {
+  color: #f3d29d;
+}
 #composer {
   width: 100%;
   border-radius: 23px;

@@ -751,10 +751,15 @@ async function prepare(m: Model, draft: string, files: File[]) {
     draft,
   };
 }
+function following() {
+  return (
+    messages.scrollHeight - messages.scrollTop - messages.clientHeight < 90
+  );
+}
 function scroll() {
   messages.scrollTop = messages.scrollHeight;
 }
-function fork(index: number, retry: boolean) {
+function revisit(index: number, mode: "edit" | "fork" | "retry") {
   if (task) return;
   const input = current.lines[index];
   if (!input || input.role !== "user") return;
@@ -765,11 +770,33 @@ function fork(index: number, retry: boolean) {
     model: current.model,
     search: input.search && { ...input.search },
   };
-  activate(next);
+  if (mode === "edit") {
+    if (
+      !window.confirm(
+        "Replace your draft and remove this message and everything after it? You can edit the message before sending.",
+      )
+    )
+      return;
+    Object.assign(current, next);
+    prompt.value = next.draft;
+    activate(current);
+  } else activate(next);
   prompt.focus();
-  if (retry) void submit();
+  if (mode === "retry") void submit();
 }
-function render() {
+function render(preservePosition = false) {
+  const top = preservePosition && !following() ? messages.scrollTop : undefined;
+  const count = current.lines.length;
+  const capacity = byId("capacity");
+  capacity.textContent =
+    count +
+    " / 100 messages" +
+    (count >= 100
+      ? " · Full. Start a new chat."
+      : count >= 90
+        ? " · Almost full. Save a handoff."
+        : "");
+  capacity.classList.toggle("warning", count >= 90);
   filesTool.update();
   browserTool.update(
     current.lines
@@ -852,8 +879,18 @@ function render() {
           button("Document", () => editor("Response", text, attachOne)),
           button("Handoff", () => handoff()),
         );
-        if (!line.job)
-          row.append(button("Retry in new chat", () => fork(index - 1, true)));
+        if (!line.job) {
+          const input = current.lines[index - 1];
+          if (
+            input?.role === "user" &&
+            index === current.lines.length - 1 &&
+            selected.kind === "chat"
+          )
+            row.append(button("Regenerate", () => submit(input)));
+          row.append(
+            button("Retry in new chat", () => revisit(index - 1, "retry")),
+          );
+        }
         item.append(row);
       }
     } else {
@@ -879,7 +916,8 @@ function render() {
       }
       item.append(
         el("br"),
-        button("Edit in new chat", () => fork(index, false)),
+        button("Edit here", () => revisit(index, "edit")),
+        button("Edit in new chat", () => revisit(index, "fork")),
         button("Reuse text", () => {
           prompt.value = line.content;
           resize();
@@ -889,7 +927,8 @@ function render() {
     }
     messages.append(item);
   }
-  scroll();
+  if (top === undefined) scroll();
+  else messages.scrollTop = top;
 }
 function busy(controller?: AbortController) {
   task = controller;
@@ -907,43 +946,54 @@ async function stream(response: Response, line: Message) {
   const reader = response
     .body!.pipeThrough(new TextDecoderStream())
     .getReader();
-  const target = el("div");
+  let target = el("div");
   messages.lastElementChild!.append(target);
-  while (true) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    buffer += chunk.value;
-    const rows = buffer.split("\n");
-    buffer = rows.pop()!;
-    for (const row of rows) {
-      const part = JSON.parse(row);
-      if (part.error) throw new Error(part.error);
-      if (part.sources) {
-        line.sources = part.sources;
-        if (line.note) line.note = quips[0];
-        const status = messages.lastElementChild!.querySelector(".run-status");
-        if (status) status.textContent = line.note || "";
+  // Coalesce token bursts. The final render also covers stopped and broken streams.
+  let timer: number | undefined;
+  function paint() {
+    timer = undefined;
+    const follow = following();
+    const rich = markdown(line.content, line.sources);
+    target.replaceWith(rich);
+    target = rich;
+    if (follow) scroll();
+  }
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += chunk.value;
+      const rows = buffer.split("\n");
+      buffer = rows.pop()!;
+      for (const row of rows) {
+        const part = JSON.parse(row);
+        if (part.error) throw new Error(part.error);
+        if (part.sources) {
+          line.sources = part.sources;
+          if (line.note) line.note = quips[0];
+          const status =
+            messages.lastElementChild!.querySelector(".run-status");
+          if (status) status.textContent = line.note || "";
+        }
+        if (part.text) {
+          if (!line.content)
+            messages.lastElementChild!.querySelector(".run-status")?.remove();
+          line.content += part.text;
+          timer ??= window.setTimeout(paint, 80);
+        }
+        if (part.truncated) line.note = "Output limit reached.";
+        if (part.usage)
+          line.note =
+            (line.note === "Output limit reached." ? line.note + " " : "") +
+            (part.usage.prompt_tokens || 0) +
+            " input · " +
+            (part.usage.completion_tokens || 0) +
+            " output tokens";
+        if (part.done) done = true;
       }
-      if (part.text) {
-        const follow =
-          messages.scrollHeight - messages.scrollTop - messages.clientHeight <
-          90;
-        if (!line.content)
-          messages.lastElementChild!.querySelector(".run-status")?.remove();
-        line.content += part.text;
-        target.append(document.createTextNode(part.text));
-        if (follow) scroll();
-      }
-      if (part.truncated) line.note = "Output limit reached.";
-      if (part.usage)
-        line.note =
-          (line.note === "Output limit reached." ? line.note + " " : "") +
-          (part.usage.prompt_tokens || 0) +
-          " input · " +
-          (part.usage.completion_tokens || 0) +
-          " output tokens";
-      if (part.done) done = true;
     }
+  } finally {
+    window.clearTimeout(timer);
   }
   if (!done) throw new Error("The response ended early.");
   if (line.note && quips.includes(line.note)) line.note = "";
@@ -1019,7 +1069,7 @@ const tracking = [
   "Checking the web for fresh tracks…",
   "Checking one last lead. Probably a squirrel…",
 ];
-async function submit() {
+async function submit(replay?: Message) {
   if (task) {
     task.abort();
     return;
@@ -1028,7 +1078,17 @@ async function submit() {
     connect();
     return;
   }
-  const search = current.model.kind === "chat" ? current.search : undefined;
+  if (
+    replay &&
+    (current.lines.at(-2) !== replay || current.model.kind !== "chat")
+  )
+    return;
+  const previous = replay ? current.lines.at(-1) : undefined;
+  const search = replay
+    ? replay.search
+    : current.model.kind === "chat"
+      ? current.search
+      : undefined;
   if (search && !search.query.trim()) {
     const value = prompt.value.trim();
     if (value && value.length <= 300) {
@@ -1038,7 +1098,7 @@ async function submit() {
     query.focus();
     return;
   }
-  if (!prompt.value.trim() && !current.files.length && !search) {
+  if (!replay && !prompt.value.trim() && !current.files.length && !search) {
     prompt.focus();
     info("Enter a prompt or attach a file.");
     return;
@@ -1046,7 +1106,7 @@ async function submit() {
   const m = current.model,
     controller = new AbortController();
   const draft = prompt.value,
-    files = [...current.files];
+    files = replay?.originals || [...current.files];
   const line: Message = {
     role: "assistant",
     model: m.name,
@@ -1058,12 +1118,10 @@ async function submit() {
   try {
     info("");
     busy(controller);
-    if (files.length) info("Reading attachments in this tab…");
-    const input = await prepare(
-      m,
-      draft.trim() ? draft : search?.query || draft,
-      files,
-    );
+    if (!replay && files.length) info("Reading attachments in this tab…");
+    const input =
+      replay ??
+      (await prepare(m, draft.trim() ? draft : search?.query || draft, files));
     info("");
     if (m.kind !== "chat" && !draft.trim())
       throw new Error("Describe the image or video first.");
@@ -1071,7 +1129,7 @@ async function submit() {
     const lines =
       m.kind === "chat"
         ? [
-            ...current.lines.filter(
+            ...(replay ? current.lines.slice(0, -2) : current.lines).filter(
               (l) => l.content && !l.job && !l.mediaPrompt,
             ),
             input,
@@ -1097,16 +1155,19 @@ async function submit() {
         throw new Error("Remove a chat before starting another.");
       conversations.unshift(current);
     }
-    if (current.lines.length >= 100)
-      throw new Error("Start a new chat to continue.");
-    current.lines.push(
-      { ...input, search, mediaPrompt: m.kind !== "chat" },
-      line,
-    );
-    prompt.value = "";
-    resize();
-    current.files = [];
-    attachments();
+    if (previous) current.lines.splice(-1, 1, line);
+    else {
+      if (current.lines.length >= 100)
+        throw new Error("Start a new chat to continue.");
+      current.lines.push(
+        { ...input, search, mediaPrompt: m.kind !== "chat" },
+        line,
+      );
+      prompt.value = "";
+      resize();
+      current.files = [];
+      attachments();
+    }
     history();
     render();
     busy(controller);
@@ -1128,7 +1189,10 @@ async function submit() {
   } catch (e) {
     if (current.lines.includes(line)) {
       await failure(line, e, controller.signal);
-      if (!line.content && !line.job) {
+      if (previous) {
+        current.lines.splice(-1, 1, previous);
+        info(line.note || "Regeneration failed.");
+      } else if (!line.content && !line.job) {
         current.lines.splice(-2);
         if (!current.lines.length)
           conversations.splice(conversations.indexOf(current), 1);
@@ -1142,12 +1206,12 @@ async function submit() {
     } else error(e);
   } finally {
     window.clearInterval(ticker);
-    if (search && current.lines.includes(line)) {
+    if (!replay && search && current.lines.includes(line)) {
       current.search = undefined;
       searchDisplay();
     }
     busy();
-    render();
+    render(true);
   }
 }
 function resize() {
@@ -1201,7 +1265,7 @@ byId("modes")
         } else showLibrary(kind);
       }),
   );
-send.onclick = submit;
+send.onclick = () => submit();
 prompt.oninput = resize;
 prompt.onkeydown = (e) => {
   if (

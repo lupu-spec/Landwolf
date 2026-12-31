@@ -30,7 +30,7 @@ export function defaults(model: Model): Settings {
   if (model.kind === "video" && model.sizes.length) o.duration = 5;
   return {
     system: "",
-    max_tokens: Math.min(1024, model.output || 1024),
+    max_tokens: model.kind === "chat" ? Math.min(8192, model.output) : 1024,
     effort: "",
     options: o,
   };
