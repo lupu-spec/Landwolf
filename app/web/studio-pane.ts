@@ -71,15 +71,21 @@ export class Pane {
       const limit = window.innerWidth - 460;
       const width = Math.max(340, Math.min(limit, px));
       this.node.style.setProperty("--pane-width", Math.round(width) + "px");
+      report();
     };
-    new ResizeObserver(() => {
+    // This element moves between documents. Observe the parent window
+    // and explicit divider changes without tying it to a document's layout loop.
+    const report = () => {
+      if (this.node.hidden || this.popup) return;
       const width = this.node.clientWidth;
       if (width)
         h.setAttribute(
           "aria-valuenow",
           String(Math.min(100, Math.round((width / window.innerWidth) * 100))),
         );
-    }).observe(this.node);
+    };
+    this.node.addEventListener("paneopen", report);
+    window.addEventListener("resize", report);
     h.onkeydown = (e) => {
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
@@ -107,8 +113,8 @@ export class Pane {
     dock.active = this;
     this.trigger.setAttribute("aria-expanded", "true");
     this.node.hidden = false;
-    this.node.dispatchEvent(new Event("paneopen"));
     layout();
+    this.node.dispatchEvent(new Event("paneopen"));
     this.heading.focus();
   }
   hide(focus = true) {
