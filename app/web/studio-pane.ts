@@ -102,7 +102,7 @@ export class Pane {
     };
     h.onlostpointercapture = () => this.node.classList.remove("drag-resize");
   }
-  show() {
+  show(reopen = true) {
     if (this.destroyed) return;
     document.body.classList.remove("open");
     if (this.popup && !this.popup.closed) {
@@ -114,7 +114,7 @@ export class Pane {
     this.trigger.setAttribute("aria-expanded", "true");
     this.node.hidden = false;
     layout();
-    this.node.dispatchEvent(new Event("paneopen"));
+    if (reopen) this.node.dispatchEvent(new Event("paneopen"));
     this.heading.focus();
   }
   hide(focus = true) {

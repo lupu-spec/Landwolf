@@ -1,5 +1,20 @@
 # LandWolf verification
 
+## Studio gap wave 5 — Approved research (review branch)
+
+Final focused local pass before PR submission covered format, lint, types,
+31 frontend units, 61 Studio API tests, production browser build and eleven
+Chromium Studio flows. The public research fixture verifies no action before
+review, trusted clicks, dismiss, repeated context, query isolation, Reader
+attachment without a second model request, failed reads and malformed or
+unavailable controls. The helper fixture still limits continuation to one
+reply. The citation flow exercises the public pane with a blocked preview.
+
+The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
+See the fifth PR's audit return for the ordered final commands and cross-engine,
+disposable PostgreSQL and security results. Production owner login, actual
+helper accounts, paid XField calls and deployments are outside this review.
+
 ## Studio gap wave 4 — Owner restore (review branch)
 
 Format, lint, types, 31 frontend units, 61 Studio API tests and build passed.

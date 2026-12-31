@@ -1,3 +1,4 @@
+import { sourceFor, restoreSource } from "./studio-drive";
 import { fitChats } from "./studio-history";
 import type { Conversation, Message } from "./studio";
 import type { Model, Settings } from "./studio-ui";
@@ -17,13 +18,19 @@ async function fileData(file: File) {
     });
     savedFiles.set(file, data);
   }
-  return { name: file.name, type: file.type, data: await data };
+  return {
+    name: file.name,
+    type: file.type,
+    data: await data,
+    source: sourceFor(file),
+  };
 }
 type StoredFile = Awaited<ReturnType<typeof fileData>>;
-function unpack({ name, type, data }: StoredFile) {
+function unpack({ name, type, data, source }: StoredFile) {
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   const file = new File([bytes], name, { type });
   savedFiles.set(file, Promise.resolve(data));
+  restoreSource(file, source);
   return file;
 }
 
@@ -50,6 +57,7 @@ async function turn(line: Message) {
     sources,
     mediaPrompt,
     job,
+    research: line.research,
     originals: await Promise.all(originals.map(fileData)),
   };
 }
@@ -59,6 +67,7 @@ async function chat(value: Conversation) {
     draft,
     search,
     model: model.id,
+    fromBrowser: value.fromBrowser,
     files: await Promise.all(files.map(fileData)),
     lines: await Promise.all(lines.map(turn)),
   };
@@ -121,25 +130,28 @@ function restore(data: Snapshot, models: Model[]): Work {
         system: "",
       });
   }
-  const chats = data.chats.map(({ draft, search, files, model, lines }) => ({
-    draft,
-    search,
-    files: files.map(unpack),
-    model: models.find((m) => m.id === model) || models[0]!,
-    lines: lines.map(({ originals, ...line }) => {
-      const files = originals
-        .filter((f) => /^(image|video)\//.test(f.type))
-        .map((f) => "data:" + f.type + ";base64," + f.data);
-      return {
-        ...line,
-        files,
-        originals: originals.map(unpack),
-        note: line.job
-          ? "Result links expire in an hour. Refresh result to renew."
-          : undefined,
-      };
+  const chats = data.chats.map(
+    ({ draft, search, files, model, lines, fromBrowser }) => ({
+      fromBrowser,
+      draft,
+      search,
+      files: files.map(unpack),
+      model: models.find((m) => m.id === model) || models[0]!,
+      lines: lines.map(({ originals, ...line }) => {
+        const files = originals
+          .filter((f) => /^(image|video)\//.test(f.type))
+          .map((f) => "data:" + f.type + ";base64," + f.data);
+        return {
+          ...line,
+          files,
+          originals: originals.map(unpack),
+          note: line.job
+            ? "Result links expire in an hour. Refresh result to renew."
+            : undefined,
+        };
+      }),
     }),
-  }));
+  );
   return {
     chats,
     preferences,

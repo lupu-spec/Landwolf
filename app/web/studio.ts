@@ -57,10 +57,13 @@ export type Message = Line & {
   mediaPrompt?: boolean;
   note?: string;
   proposed?: boolean;
+  research?: boolean;
+  allowProposal?: boolean;
   job?: { model: string; request_id: string; kind: Kind };
   links?: string[];
 };
 export type Conversation = {
+  fromBrowser?: boolean;
   lines: Message[];
   model: Model;
   draft: string;
@@ -767,12 +770,34 @@ const browserTool = browserPane(
     const value = [prompt.value, text].filter(Boolean).join("\n\n");
     if (value.length > prompt.maxLength) return false;
     prompt.value = value;
+    current.fromBrowser = true;
     resize();
     return true;
   },
   attachOne,
   persist,
 );
+messages.addEventListener("click", (event) => {
+  const cite = event.target;
+  if (
+    !event.isTrusted ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    !(cite instanceof HTMLAnchorElement) ||
+    !cite.classList.contains("citation") ||
+    cite.protocol !== "https:"
+  )
+    return;
+  event.preventDefault();
+  browserTool.open({
+    title: cite.title,
+    url: cite.href,
+    snippet: "",
+    date: "",
+  });
+});
 document.addEventListener("dragover", (e) => {
   if (e.target instanceof Element && e.target.closest(".studio-pane")) return;
   if (!e.dataTransfer?.types.includes("Files")) return;
@@ -903,7 +928,11 @@ function render(preservePosition = false) {
       item.append(el("b", "", line.model));
       const selected = current.model;
       const proposal =
-        !task && line.content && index === current.lines.length - 1
+        !task &&
+        line.allowProposal &&
+        !line.proposed &&
+        line.content &&
+        index === current.lines.length - 1
           ? browserTool.proposal(
               line.content,
               current.lines[index - 1]?.originals || [],
@@ -917,6 +946,7 @@ function render(preservePosition = false) {
                   current.files.length ||
                   prompt.value ||
                   current.search ||
+                  revisionId !== undefined ||
                   dialog.open ||
                   !attachOne(file)
                 )
@@ -1276,11 +1306,21 @@ async function submit(replay?: Message) {
             input,
           ]
         : [input];
+    const shared = browserData(files);
+    const research =
+      m.kind === "chat" &&
+      !!(
+        search ||
+        shared.browser ||
+        (!replay && current.fromBrowser) ||
+        lines.some((l: Message) => l.research || l.search || l.sources?.length)
+      );
     const body = {
       model: m.id,
       ...select(m),
       search,
-      ...browserData(files),
+      ...shared,
+      ...(research ? { browser: true } : {}),
       messages: lines.map((entry: Message) => ({
         role: entry.role,
         content:
@@ -1306,7 +1346,7 @@ async function submit(replay?: Message) {
       if (current.lines.length >= 100)
         throw new Error("Start a new chat to continue.");
       current.lines.push(
-        { ...input, search, mediaPrompt: m.kind !== "chat" },
+        { ...input, search, research, mediaPrompt: m.kind !== "chat" },
         line,
       );
       prompt.value = "";
@@ -1332,6 +1372,9 @@ async function submit(replay?: Message) {
       line.job = { model: m.id, request_id, kind: m.kind };
       await poll(line, controller.signal);
     }
+    if (!replay) current.fromBrowser = undefined;
+    line.allowProposal =
+      research && !line.note?.startsWith("Output limit reached.");
     if (revision && !line.note?.startsWith("Output limit reached."))
       revisions.set(line, revision);
   } catch (e) {

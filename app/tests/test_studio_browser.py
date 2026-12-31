@@ -275,6 +275,21 @@ def test_studio_web_and_documents(browser_server, kind, width):
         page.screenshot(path=str(output / f"studio-query-{kind}.png"))
         page.locator("#send").click()
         expect(page.locator(".citation")).to_have_attribute("href", source["url"])
+        page.route(
+            "**/api/admin/studio/read",
+            lambda r: r.fulfill(
+                json={
+                    "title": source["title"],
+                    "url": source["url"],
+                    "frame_allowed": False,
+                    "text": "Public update",
+                }
+            ),
+        )
+        page.route("https://example.org/update", lambda r: r.fulfill(body="Preview"))
+        page.locator(".citation").click()
+        expect(page.locator(".reader-body")).to_have_text("Public update")
+        page.get_by_role("button", name="Close Browser").click()
         expect(page.locator("#web-search")).to_have_attribute("aria-pressed", "false")
         assert sent[-1]["search"] == {"scope": "news", "query": "Artemis launch"}
         assert all(v in sent[-1]["messages"][-1]["content"] for _, _, v in examples)

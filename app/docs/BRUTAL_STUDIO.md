@@ -184,6 +184,17 @@ includes the original address, including its query.
 
 ## Steer the browser from chat
 
+A chat that has used Web or shared Browser material can propose **search**
+or **open** on a later reply. Read the exact terms or HTTPS address in the
+card before choosing **Approve step**. Dismiss closes it. An approved search
+sends those terms to Bing and shows the results in Browser. An approved open
+requests Reader text, displays it and attaches it for the next Send. It does
+not open the site in your signed-in browser. Failed reads leave the draft
+alone. Neither public action sends a follow-up model request. Click an HTTPS
+citation to open the source in the pane.
+
+For authenticated pages and tab control, use the optional helper.
+
 1. Expand **Browser → Drive browser**. Paste or drop selected text, or
    review the displayed search excerpts. The site preview cannot supply
    a private page’s text automatically. For a live tab, connect the optional
@@ -195,7 +206,8 @@ includes the original address, including its query.
    normal chat context. It can propose one action at a time. A model may
    answer in prose instead. Only recognized steps have an approval button.
 3. Check the destination and proposed action. **Approve step** runs one
-   action. Review the result in Browser and choose **Use in chat** again.
+   action. Review the result in Browser. Use **Use in chat** to attach
+   search results or a helper view.
    **Approve and continue** on a connected tab also shares the next visible
    view and controls with the same model for one more billable reply.
    The next step still needs approval. Changes to the chat or pending draft

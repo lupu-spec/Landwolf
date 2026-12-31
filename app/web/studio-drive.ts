@@ -32,6 +32,18 @@ type BrowserContext = {
 };
 const contexts = new WeakMap<File, BrowserContext>();
 
+// An attachment can survive reload. Authority over a helper tab cannot.
+export function sourceFor(file: File) {
+  const data = contexts.get(file);
+  if (data) return { url: data.url, title: data.title, snippet: data.snippet };
+}
+export function restoreSource(
+  file: File,
+  source: ReturnType<typeof sourceFor>,
+) {
+  if (source) contexts.set(file, source);
+}
+
 export function browserData(files: File[]) {
   const active = files.flatMap((f) => contexts.get(f) || []);
   if (!active.length) return {};
@@ -49,7 +61,19 @@ function planFrom(reply: string): Plan | undefined {
   if (!raw) return;
   try {
     const data = JSON.parse(raw);
-    if (typeof data.action === "string") return data;
+    const fields = new Map([
+      ["open", ["url"]],
+      ["search", ["query"]],
+      ["click", ["id"]],
+      ["fill", ["id", "text"]],
+      ["scroll", ["direction"]],
+    ]).get(data.action);
+    if (
+      fields &&
+      Object.keys(data).length === 1 + fields.length &&
+      fields.every((key) => Object.hasOwn(data, key))
+    )
+      return data;
   } catch {
     /* Keep malformed suggestions as ordinary text. */
   }
@@ -165,7 +189,7 @@ export function drive(
     });
     return file;
   }
-  function share(extract?: Extract) {
+  function share(extract?: Extract, stay = false) {
     if (timeout) {
       notice("Wait for the updated view before sharing it.");
       return;
@@ -175,11 +199,12 @@ export function drive(
       notice("Browser context attached. Enter your instructions in chat.");
       if (!page && !extract) notes.value = "";
       if (
+        !stay &&
         matchMedia("(max-width: 879px)").matches &&
         pane.node.ownerDocument === document
       )
         pane.hide();
-      document.getElementById("prompt")?.focus();
+      if (!stay) document.getElementById("prompt")?.focus();
     } else notice("Finish the reply or check your attachment limit.");
   }
   const send = button("Use in chat", () => share(), "primary");
@@ -326,7 +351,7 @@ export function drive(
   ) {
     const plan = planFrom(reply);
     const records = files.flatMap((f) => contexts.get(f) || []);
-    if (!plan || !records.length) return;
+    if (!plan) return;
     const revision = step;
     let label = "";
     let run: (() => void) | undefined;
@@ -337,14 +362,15 @@ export function drive(
     ) {
       const target = destination(plan.url);
       if (target) {
-        label = "Open in Browser · " + target.href;
+        label = "Read and attach for your next Send · " + target.href;
         run = () => open(target.href);
       }
     } else if (
       plan.action === "search" &&
       typeof plan.query === "string" &&
       plan.query.trim() &&
-      plan.query.length <= 300
+      plan.query.length <= 300 &&
+      !/[\p{Cc}\p{Cf}]/u.test(plan.query)
     ) {
       const terms = plan.query;
       label = "Search Bing for “" + terms + "”";
@@ -394,18 +420,19 @@ export function drive(
     const canContinue =
       !!page && ["click", "fill", "scroll"].includes(plan.action);
     approve.onclick = resume.onclick = (e: MouseEvent) => {
-      if (!e.isTrusted) return;
+      if (!e.isTrusted || !card.isConnected) return;
       if (revision !== step || timeout) {
         card.textContent = "The page changed. Share a fresh view to continue.";
         return;
       }
       step++;
-      files.forEach((file) => contexts.delete(file));
+
       if (e.currentTarget === resume && canContinue) follow = continueChat;
       card.textContent = follow
         ? "Waiting for an updated view…"
         : "Review the result in Browser before continuing.";
-      pane.show();
+      // Do not reload a previously hidden site as a side effect of approval.
+      pane.show(false);
       run();
     };
     card.append(
@@ -416,7 +443,6 @@ export function drive(
         ...(canContinue ? [resume] : []),
         button("Dismiss", () => {
           step++;
-          files.forEach((file) => contexts.delete(file));
           card.remove();
         }),
       ),
