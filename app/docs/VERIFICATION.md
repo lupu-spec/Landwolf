@@ -1,5 +1,85 @@
 # LandWolf verification
 
+## Local CAD — [PR #71](https://github.com/lupu-spec/Landwolf/pull/71)
+
+The application change is `5fe69c6` after source import `e396233`. See
+[Local CAD](LOCAL_CAD.md) for scope, limits and how to run it. No staging
+or production deployment was requested. This entry does not assign a runtime
+release version.
+
+### Source and behavior
+
+- `vendor/cadam` matches all 391 tracked files at Adam-CAD/CADAM
+  `b85f10fafecd52d90a1bc34e4658b6c220a68c0b`. From the LandWolf root,
+  `git rev-parse HEAD:app/vendor/cadam` and the upstream checkout's
+  `git rev-parse 'origin/master^{tree}'` both returned
+  `742c24a57667a71c47d1d9dc5cd4ce53a3119a8e` (exit 0). A separate archive
+  comparison checked every one of these source files byte for byte in the
+  built sdist and confirmed the wheel does not include the Supabase tree.
+- `landwolf/studio.py` and `landwolf/main.py` enforce owner access and a
+  dedicated security policy for CAD and its engine. `web/studio.*` links to
+  the isolated editor in `web/cad*`. The engine compiles in a browser worker
+  with local libraries, no outgoing connections and a 30-second budget.
+- `scripts/build.mjs`, package manifests and lockfile, Dockerfile, notices and
+  package checks cover the separate CAD bundle. No upstream server, migrations,
+  credentials, telemetry, payment integration or model calls are needed by CAD.
+
+### Passed locally
+
+All commands in this table exited 0. Run from `app/` except where indicated.
+The test environment used Node 24, Python 3.12 and workspace-local dependency
+caches. Browser checks used locked Chromium and WebKit with local shared
+libraries. The host package detector could not see locally installed libGLES,
+so the browsers were launched with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`
+after checking that library directly. Both browsers launched and rendered.
+
+| Command | Evidence |
+| --- | --- |
+| `uv sync --frozen --dev`, `uv lock --check`, `npm ci` | Locked dependencies installed, including the same Three.js and types versions as CADAM |
+| `.venv/bin/playwright install chromium webkit` | Browser downloads completed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Formatting |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint` | Lint |
+| `.venv/bin/mypy landwolf`, `npm run typecheck` | Both type checks |
+| `npm run test:unit` | 13 tests, including quick parts and literal edits |
+| `.venv/bin/pytest -q -m 'not browser' tests/test_studio.py` | 25 tests, including anonymous and non-owner access |
+| `.venv/bin/pytest -q tests/test_account_profile.py::test_suspended_account_cannot_use_profile_or_signed_in_reset` | Previously interrupted fixture passed on rerun |
+| `.venv/bin/python scripts/check_postgres.py` | Disposable PostgreSQL 18 `landwolf_ci` on loopback |
+| `npm run build` | App and CAD assets built |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py` | Both Chromium desktop and WebKit mobile passed through owner login, Studio, offline edits, SCAD/STL/DXF downloads, invalid input, local file and BOSL2 import |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py` | All 7 existing Studio journeys |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Source distribution and wheel |
+| `docker build -f /workspace/scratch/landwolf.Dockerfile --secret id=proxy_ca,src="$CODEX_PROXY_CERT" -t landwolf-local-cad:check .` | Local Docker build using a temporary Dockerfile with the workspace CA mounted only for npm and pip |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | No findings in the checked app. Upstream CADAM's independent package environment is not installed or executed |
+| `PYTHONPATH=. .venv/bin/pytest -q` from `archive/legacy/` | 53 tests in a separate environment |
+| `git diff --check`, `git status --short` from root | Clean working tree after the implementation commit |
+
+### Failed attempts and limits
+
+- `.venv/bin/pytest -q -m 'not browser'` stalled in the sandbox (terminated,
+  exit 143). With local sockets available, 809 passed and one fixture failed
+  (exit 1). The first asset build ran during that test and created the static
+  directory before writing index.html. The affected test passed separately
+  with the completed build. The full local run did not exit cleanly.
+- Initial CAD browser checks failed (exit 1). Chromium recorded the local
+  SVG object URL, and WebKit's simulated offline mode blocked reading a file
+  even on a blank test page. The drawing now uses an image data URL. Offline
+  edits and downloads run in both engines. Only the WebKit file-import step
+  uses explicit request blocking and zero-request assertions instead of
+  simulated offline mode. Both browser tests then passed.
+- The sandbox initially blocked package downloads, audit calls and local
+  sockets. Retried in the permitted execution context. The database guard
+  also rejected an invocation without a test URL (exit 1). Explicit isolated
+  database checks passed. The stock `docker build -t landwolf-local-cad:check .`
+  failed on the workspace TLS proxy (exit 1). The temporary CA mount resolved it.
+- `git diff --check origin/main..HEAD` reports existing whitespace in the
+  upstream snapshot (exit 2). This is intentionally preserved to keep the
+  source identical. Checking the integration commit separately passed.
+- **Not run locally** — full `.venv/bin/pytest -q -m browser` and
+  `.venv/bin/python scripts/check_restore.py`. The latter explicitly requires
+  the GitHub Actions service container. The PR workflow runs these checks.
+  Require successful hosted CI before merge. No live customer, listing,
+  AI provider, Stripe or deployment checks were performed.
+
 ## v0.29.1 — AI Studio panes and browser control
 
 [PR #63](https://github.com/lupu-spec/Landwolf/pull/63) adds independent Files
