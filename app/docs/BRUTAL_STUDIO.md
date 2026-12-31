@@ -126,6 +126,21 @@ other tabs. Choose **Open in Chrome**, **Open in Edge** or **Open in Safari**
 for a normal tab in the current profile. Other profiles and private windows
 have separate sign-ins. LandWolf does not import cookies or passwords.
 
+**Reader** uses a separate public request from LandWolf when you open a
+site or source. Avoid private or signed addresses. The server sends no
+cookies or key, validates and pins public DNS results at every hop, and
+allows up to three redirects within ten seconds. It accepts uncompressed
+HTML and plain text up to 1 MB and displays up to 30,000 characters. It
+does not execute scripts. Sites that require sign-in, scripts, compression
+or anti-bot checks may have no extract.
+
+Reader opens automatically for detected framing restrictions, errors or
+a slow preview. A cross-origin frame can report a load even if blank.
+Switch to **Reader** manually in that case. **Ask about this page** or
+**Ask about selection** attaches text, title and final address without the
+query or fragment. Review the attachment before Send. **Add link to chat**
+includes the original address, including its query.
+
 ## Steer the browser from chat
 
 1. Expand **Browser → Drive browser**. Paste or drop selected text, or

@@ -1867,3 +1867,20 @@ header [aria-expanded="true"] {
   color: white;
   background: #245fc6;
 }
+
+.reader {
+  overflow-wrap: anywhere;
+}
+.reader .actions {
+  margin: 12px 0;
+}
+.reader-body {
+  white-space: pre-wrap;
+  line-height: 1.72;
+  font-size: 15px;
+  user-select: text;
+}
+.browse-view button[aria-pressed="true"] {
+  background: var(--stroke);
+  color: white;
+}

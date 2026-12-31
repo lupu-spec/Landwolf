@@ -23,6 +23,7 @@ type Plan = {
   url?: string;
   query?: string;
 };
+type Extract = { title: string; url: string; text: string };
 type BrowserContext = {
   page?: Page;
   url: string;
@@ -137,16 +138,17 @@ export function drive(
   notes.ariaLabel = "Page text to share";
   notes.maxLength = 30000;
   notes.placeholder = "Paste or drop selected page text here…";
-  function capture() {
-    const active = context();
-    const title = page
-      ? page.title || new URL(page.url).hostname
+  function capture(extract?: Extract) {
+    const active = extract || context();
+    const tab = extract ? undefined : page;
+    const title = tab
+      ? tab.title || new URL(tab.url).hostname
       : active.title || "Browser";
-    const url = page?.url || active.url;
-    const text = notes.value.trim();
-    const controls = page?.items || [];
+    const url = tab?.url || active.url;
+    const text = extract?.text || notes.value.trim();
+    const controls = tab?.items || [];
     const data = JSON.stringify(
-      { title, url, text, connected: !!page, controls },
+      { title, url, text, connected: !!tab, controls },
       null,
       2,
     );
@@ -156,34 +158,31 @@ export function drive(
       { type: "application/json" },
     );
     contexts.set(file, {
-      page,
+      page: tab,
       title: title.slice(0, 200),
       url,
       snippet: text.slice(0, 550),
     });
     return file;
   }
-  const send = button(
-    "Use in chat",
-    () => {
-      if (timeout) {
-        notice("Wait for the updated view before sharing it.");
-        return;
-      }
-      const file = capture();
-      if (attach(file)) {
-        notice("Browser context attached. Enter your instructions in chat.");
-        if (!page) notes.value = "";
-        if (
-          matchMedia("(max-width: 879px)").matches &&
-          pane.node.ownerDocument === document
-        )
-          pane.hide();
-        document.getElementById("prompt")?.focus();
-      } else notice("Finish the reply or check your attachment limit.");
-    },
-    "primary",
-  );
+  function share(extract?: Extract) {
+    if (timeout) {
+      notice("Wait for the updated view before sharing it.");
+      return;
+    }
+    const file = capture(extract);
+    if (attach(file)) {
+      notice("Browser context attached. Enter your instructions in chat.");
+      if (!page && !extract) notes.value = "";
+      if (
+        matchMedia("(max-width: 879px)").matches &&
+        pane.node.ownerDocument === document
+      )
+        pane.hide();
+      document.getElementById("prompt")?.focus();
+    } else notice("Finish the reply or check your attachment limit.");
+  }
+  const send = button("Use in chat", () => share(), "primary");
   function refresh() {
     status.textContent = page?.url || context().url || "Browser pane";
     connection.replaceChildren();
@@ -436,6 +435,7 @@ export function drive(
   }
   return {
     proposal,
+    share,
     changed() {
       if (!page) {
         notes.value = panel.open ? context().text.slice(0, 30000) : "";

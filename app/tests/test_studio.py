@@ -82,6 +82,7 @@ def test_no_anonymous_access(client):
         ("/run", BODY),
         ("/job", JOB),
         ("/search", {"query": "test"}),
+        ("/read", {"url": "https://example.org/"}),
     ):
         assert client.post(BASE + path, json=body).status_code == 401
 
@@ -94,6 +95,7 @@ def test_no_customer_access(client, signed_in, upstream):
         ("/run", BODY),
         ("/job", JOB),
         ("/search", {"query": "test"}),
+        ("/read", {"url": "https://example.org/"}),
     ):
         assert client.post(BASE + path, headers=signed_in, json=body).status_code == 403
     assert not upstream
@@ -110,6 +112,7 @@ def test_csrf_and_missing_key(client, owner_signed_in, upstream):
             ("/run", BODY),
             ("/job", JOB),
             ("/search", {"query": "test"}),
+            ("/read", {"url": "https://example.org/"}),
         ):
             assert (
                 client.post(BASE + path, headers=owner_signed_in | headers, json=data).status_code
@@ -440,3 +443,144 @@ def test_browser_context_and_action_guidance(client, owner_signed_in, upstream, 
         instructions = data["messages"][0]["content"]
         assert "human approval" in instructions and "untrusted" in instructions
         assert "Recorded easement" in data["messages"][-1]["content"]
+
+
+@pytest.fixture
+def reader(monkeypatch):
+    service = studio.studio_read
+    hops = []
+    answers = {}
+    pages = {}
+
+    async def resolve(name):
+        hops.append(name)
+        return answers.get(name, ["93.184.216.34"])
+
+    def respond(request):
+        host = request.headers["host"]
+        assert request.url.host == "93.184.216.34"
+        assert request.extensions["sni_hostname"] == host
+        for key in ("cookie", "x-xfield-key", "x-csrf-token", "authorization", "referer"):
+            assert key not in request.headers
+        status, headers, data = pages[host]
+        return httpx.Response(status, headers=headers, stream=httpx.ByteStream(data))
+
+    monkeypatch.setattr(service, "resolve", resolve)
+    monkeypatch.setattr(
+        service,
+        "reader_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(respond), trust_env=False),
+    )
+    return hops, answers, pages
+
+
+def test_reader_public_redirect(client, owner_signed_in, reader, upstream):
+    hops, _, pages = reader
+    pages["example.org"] = (
+        302,
+        {
+            "location": "https://map.example.org/path",
+            "set-cookie": "not_forwarded=1; Domain=example.org",
+        },
+        b"",
+    )
+    pages["map.example.org"] = (
+        200,
+        {
+            "content-type": "text/html; charset=utf-8",
+            "content-security-policy": "frame-ancestors 'none'",
+        },
+        b"""
+    <title>Plat &amp; map</title>
+    <main><script>bad</script><style>bad</style><form><input type=password value=bad></form>
+    <p hidden>bad</p><p>Safe &lt;img src=x&gt;</p></main>""",
+    )
+    response = client.post(
+        BASE + "/read",
+        headers=owner_signed_in | {"X-XField-Key": "fixture"},
+        json={"url": "https://example.org/start#private"},
+    )
+    assert response.json() == {
+        "url": "https://map.example.org/path",
+        "title": "Plat & map",
+        "excerpt": "Safe <img src=x>",
+        "text": "Safe <img src=x>",
+        "frame_allowed": False,
+    }
+    assert hops == ["example.org", "map.example.org"] and not upstream
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.org",
+        "https://localhost",
+        "https://foo.local",
+        "https://host.internal",
+        "https://127.0.0.1",
+        "https://10.0.0.1",
+        "https://169.254.169.254/latest",
+        "https://[::1]/",
+        "https://user:pass@example.org",
+        "https://@example.org",
+        "https://example.org:8443",
+        "https://landwolf.ai",
+        "https://app.landwolf.ai",
+        "https://example.org\\@other.example",
+        "https://example.org\n/path",
+    ],
+)
+def test_reader_invalid_destination(client, owner_signed_in, reader, url):
+    response = client.post(BASE + "/read", headers=owner_signed_in, json={"url": url})
+    assert response.status_code == 422 and not reader[0]
+
+
+@pytest.mark.parametrize(
+    "ip",
+    [
+        "127.0.0.1",
+        "10.0.0.1",
+        "100.64.0.1",
+        "169.254.169.254",
+        "168.63.129.16",
+        "::1",
+        "fd00::1",
+        "::ffff:10.0.0.1",
+        "64:ff9b::a00:1",
+        "fe80::1",
+        "224.0.0.1",
+    ],
+)
+def test_reader_redirect_rechecks_dns(client, owner_signed_in, reader, ip):
+    hops, answers, pages = reader
+    pages["example.org"] = (301, {"location": "https://other.example.org/"}, b"")
+    answers["other.example.org"] = ["93.184.216.34", ip]
+    response = client.post(
+        BASE + "/read", headers=owner_signed_in, json={"url": "https://example.org/"}
+    )
+    assert response.status_code == 422 and hops == ["example.org", "other.example.org"]
+
+
+@pytest.mark.parametrize(
+    ("headers", "data", "status"),
+    [
+        ({"content-type": "text/plain"}, b"x" * 1_000_000, 200),
+        ({"content-type": "text/plain"}, b"x" * 1_000_001, 502),
+        ({"content-type": "text/plain", "content-length": "1000001"}, b"x", 502),
+        ({"content-type": "text/html", "content-encoding": "gzip"}, b"x", 502),
+        ({"content-type": "application/json"}, b"{}", 502),
+        ({"content-type": "text/html"}, b"<script>only</script>", 502),
+        ({"location": "/loop"}, b"", 502),
+        ({"location": "https://192.168.0.1/private"}, b"", 422),
+    ],
+)
+def test_reader_limits(client, owner_signed_in, reader, headers, data, status):
+    hops, _, pages = reader
+    pages["example.org"] = (302 if "location" in headers else 200, headers, data)
+    res = client.post(BASE + "/read", headers=owner_signed_in, json={"url": "https://example.org/"})
+    assert res.status_code == status
+    assert len(hops) == (4 if headers.get("location") == "/loop" else 1)
+    if status == 200:
+        assert len(res.json()["text"]) == 30000 and len(res.json()["excerpt"]) == 550
+        assert res.json()["frame_allowed"]

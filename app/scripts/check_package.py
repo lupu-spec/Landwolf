@@ -15,6 +15,7 @@ with ZipFile(wheels[-1]) as wheel:
         "landwolf/main.py",
         "landwolf/studio.py",
         "landwolf/studio_search.py",
+        "landwolf/studio_read.py",
         "landwolf/static/assets/pdf.min.mjs",
         "landwolf/static/assets/pdf.worker.min.mjs",
         "landwolf/static/assets/pdfjs-LICENSE.txt",
