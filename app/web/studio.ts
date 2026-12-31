@@ -91,7 +91,18 @@ const select = (m: Model) => preferences.get(m.id) || defaults(m);
 const hideRail = () => document.body.classList.remove("open");
 let local: Awaited<ReturnType<typeof workspace>> | undefined;
 let leaving = false;
+function warnBeforeLeaving(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+function saving(writing: boolean) {
+  if (leaving) return;
+  if (writing) window.addEventListener("beforeunload", warnBeforeLeaving);
+  else window.removeEventListener("beforeunload", warnBeforeLeaving);
+  byId("save-state").textContent = writing ? "Saving…" : "Saved locally";
+}
 function storageNotice(note: string) {
+  window.removeEventListener("beforeunload", warnBeforeLeaving);
   if (leaving) return;
   byId("save-state").textContent = note.startsWith("32 MiB")
     ? "Partially saved"
@@ -116,6 +127,7 @@ function persist() {
 function leave() {
   if (leaving) return;
   leaving = true;
+  window.removeEventListener("beforeunload", warnBeforeLeaving);
   local?.close();
   local = undefined;
   task?.abort();
@@ -1519,7 +1531,7 @@ for (const event of ["input", "change", "click"])
   document.addEventListener(event, (e) => {
     if (
       e.target instanceof Element &&
-      !e.target.closest(".studio-pane, #dialog, #logout, #clear-studio")
+      !e.target.closest("a, .studio-pane, #dialog, #logout, #clear-studio")
     )
       persist();
   });
@@ -1541,9 +1553,7 @@ async function restoreWork() {
         location.reload();
       },
       storageNotice,
-      (text) => {
-        if (!leaving) byId("save-state").textContent = text;
-      },
+      saving,
     );
     if (leaving) {
       store.close();

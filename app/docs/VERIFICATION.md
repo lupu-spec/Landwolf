@@ -30,6 +30,13 @@ fixture. The fixture now constructs the rejected URL with HTTPX. All 15
 invalid-destination cases passed again. Both Reader and the combined branch
 passed the unchanged secret scan. No credentials or scanner exclusions added.
 
+A forced reload while encryption was still pending could interrupt the last
+write under load. The browser now receives a beforeunload warning request
+during that interval. A separate Chromium journey dismissed the real warning,
+waited for the committed write and reloaded successfully with the draft,
+Reader attachment and no extra site request. Browsers can suppress warnings.
+The saved indicator is the completion signal.
+
 The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
 See the fifth PR's audit return for the ordered final commands and cross-engine,
 disposable PostgreSQL and security results. Production owner login, actual

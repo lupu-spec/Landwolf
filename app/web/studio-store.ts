@@ -189,7 +189,7 @@ export async function workspace(
   models: Model[],
   revoked: () => void,
   report: (note: string) => void,
-  progress: (text: string) => void,
+  progress: (writing: boolean) => void,
 ) {
   if (!/^[a-f0-9]{64}$/.test(grant.key) || !/^[a-f0-9]{64}$/.test(grant.owner))
     throw new Error();
@@ -233,7 +233,7 @@ export async function workspace(
   async function save(value: Work) {
     if (closed) return;
     const ticket = ++version;
-    progress("Saving…");
+    progress(true);
     try {
       const data: Snapshot = {
         chats: [],
@@ -272,7 +272,7 @@ export async function workspace(
       };
       tx.oncomplete = () => {
         if (closed || ticket !== version) return;
-        if (!omitted.length) progress("Saved locally");
+        if (!omitted.length) progress(false);
         else
           report(
             "32 MiB limit. Left out of local history: " + omitted.join(", "),

@@ -187,7 +187,16 @@ def test_review_public_research(browser_server):
         expect(page.locator("#attachments")).to_contain_text("maps.example.org.json")
         assert reads == [{"url": site}] and not frames and len(sent) == 4
         expect(page.locator("#save-state")).to_have_text("Saved locally")
+        # Observe the guard in the same task as a draft change, before encryption resolves.
+        assert prompt.evaluate("""input=>{
+            input.value="Included with the page";
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+            return !window.dispatchEvent(new Event("beforeunload",{cancelable:true}));
+        }""")
+        expect(page.locator("#save-state")).to_have_text("Saved locally")
+        assert page.evaluate("dispatchEvent(new Event('beforeunload',{cancelable:true}))")
         page.reload()
+        expect(prompt).to_have_value("Included with the page")
         expect(page.locator("#attachments")).to_contain_text("maps.example.org.json")
         expect(panel.locator(".browse-address input")).to_have_value(site)
         expect(approve).to_have_count(0)

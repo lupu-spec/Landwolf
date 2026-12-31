@@ -757,6 +757,7 @@ def test_studio_local_work(browser_server):
         panel.get_by_label("Save format").select_option("tab")
         panel.get_by_role("button", name="Save", exact=True).click()
         editor.fill("Work in progress")
+        expect(page.locator("#save-state")).to_have_text("Saved locally")
         page.reload()
         expect(page.locator(".assistant")).to_contain_text("Durable answer")
         expect(prompt).to_have_value("Unsent draft")
