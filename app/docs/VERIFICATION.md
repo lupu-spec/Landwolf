@@ -1,5 +1,142 @@
 # LandWolf verification
 
+## v0.29.0 — AI Studio search and documents
+
+[PR #62](https://github.com/lupu-spec/Landwolf/pull/62) adds an optional
+query to the existing owner-only Studio run in `landwolf/studio.py` and
+`landwolf/studio_requests.py`. `landwolf/studio_search.py` contacts fixed
+Bing or Google News RSS endpoints with the reviewed terms. It sends no
+model key, session, document or history to those services. The model receives
+the question, conversation and numbered excerpts. The server does not
+follow returned links. Search failure stops the turn before model submission.
+
+`web/studio.html`, `web/studio.css`, `web/studio.ts` and `web/studio-ui.ts`
+add the query control, wolf progress lines, new-chat editing and retry,
+clipboard and drop support, and the Documents menu. `web/studio-reader.ts`
+extracts local text. `web/studio-documents.ts`, `web/studio-markdown.ts` and
+`web/studio-sheets.ts` implement the editor, in-tab drafts, allowlisted
+rendering, citations, copy and downloads. `landwolf/main.py` permits local
+image previews via blob URLs only in Studio’s image policy. The script,
+frame, API and owner restrictions remain in place.
+
+`scripts/build.mjs` and `scripts/check_package.py` distribute and verify
+the same-origin lazy PDF reader, its worker and license. `package.json` and
+`package-lock.json` pin fflate for Office archives, marked for parsing and
+pdfjs-dist for selectable PDF text. `landwolf/version.py`, `pyproject.toml`
+and `uv.lock` carry the new version. `README.md` and
+[Studio instructions](BRUTAL_STUDIO.md) cover privacy and format limits.
+`tests/test_studio.py` and `tests/test_studio_browser.py` exercise the
+API and editor, including search failure, hostile markup and Office file
+round trips. Test responses use a synthetic transport.
+
+- Staging `7c69d36e4354799428d5f8f1f84fb740b915c3c8` went live at 2026-12-31 04:58:25 UTC in Render deployment `dep-dcqu1cajnfac738m6fs0`.
+- Production `4cd28326ed38efda1b86f1f0fe05fdfa20ee1337` went live at 2026-12-31 05:02:41 UTC in Render deployment `dep-dcqu34o8v5cc73adjm6g`.
+
+The application matches candidate `77b95e7490dbf7c9689a38e0163ef19d12576f48`.
+The staging and production trees match each other. They differ from the
+candidate only in the prior deployment records. Both have tree
+`465e66790db0ceae49c89f6449b37866d344b283`.
+[Application checks](https://github.com/lupu-spec/Landwolf/actions/runs/52900224311),
+[legacy tests](https://github.com/lupu-spec/Landwolf/actions/runs/52900224298)
+and [factory checks](https://github.com/lupu-spec/Landwolf/actions/runs/52900224318)
+passed. CI verified the disposable PostgreSQL backup and restore.
+
+Commands ran in app/ except as noted. Passed means exit 0. Local browser
+tests used the Playwright Python v1.62.0-noble image. Database checks used
+a separate disposable PostgreSQL 18 container. Git checks ran from the root.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check` | Passed |
+| `uv sync --frozen --dev` | Passed |
+| `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts` | Passed |
+| `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts` | Passed |
+| `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed |
+| `.venv/bin/python scripts/check_postgres.py` | Passed |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_landing_browser.py` | Passed |
+| `.venv/bin/pytest -q -m browser` | Passed |
+| `.venv/bin/python -m build` | Passed |
+| `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf` | Passed |
+| `.venv/bin/pip-audit --local --skip-editable` | Passed |
+| `npm audit --audit-level=moderate` | Passed |
+| `npm run secrets` | Passed |
+| `git diff --check` | Passed |
+| `git status --short` | Passed |
+| `.venv/bin/python scripts/check_restore.py` in GitHub Actions | Passed |
+| `PYTHONPATH=. /workspace/Landwolf/archive/legacy/.venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `npm install --save-exact --ignore-scripts fflate@0.8.4 marked@18.4.5 pdfjs-dist@6.5.438` | Passed |
+| `npm ci --no-fund` and `npm run build` with Dockerfile frontend inputs | Passed |
+| `.venv/bin/ruff format landwolf/studio*.py scripts/check_package.py tests/test_studio*.py` | Passed |
+| `node_modules/.bin/prettier --write scripts/build.mjs web/studio*.ts web/studio.css web/studio.html` | Passed |
+| `.venv/bin/pytest -q --tb=short tests/test_studio.py` | Passed, 20 tests |
+| `.venv/bin/pytest -q -x --tb=short tests/test_studio_browser.py -k web_and_documents` | Passed, 2 targeted browser cases |
+| `.venv/bin/pytest -q --tb=short tests/test_studio_browser.py` | Passed, 5 tests |
+| `PYTHONPATH=. .venv/bin/python ../../live-search.py` in the Studio worktree | Passed, six results from each feed |
+| `PYTHONPATH=.:tests .venv/bin/python -u ../../check-ui.py` in the Studio worktree | Passed, nine axe checks, print, drafts and branching |
+| `git diff --cached --check` and `npm run secrets` | Passed |
+| `git diff --exit-code --stat` comparing release trees | Passed |
+| `.venv/bin/python ../../research/studio/hosted-docs.py staging 7c69d36e4354799428d5f8f1f84fb740b915c3c8` | Passed |
+| `.venv/bin/python ../../research/studio/hosted-docs.py production 4cd28326ed38efda1b86f1f0fe05fdfa20ee1337` | Passed |
+
+Early formatting, lint and type checks caught a duplicated renderer,
+long lines, an optional token list, error handling and an unused assignment.
+All were corrected. A first network test failed with environment transport
+settings disabled. Using the standard HTTP client environment restored the
+connection without changing TLS verification. Early accessibility scans
+identified the model and handoff button names, primary-button contrast and
+keyboard access to a scrollable preview. Correcting those left no findings in
+the nine checked states. Print output included both ends of a multi-page
+report without conversation text. An initial optional pytest cache write
+was denied by container ownership. The full host run used its own cache.
+
+The initial local browser suite and a focused repeat
+(`.venv/bin/pytest -q -m browser tests/test_header_css_browser.py -k chromium`)
+reported a screenshot difference on the 1440 px Light header. Two pixels
+on the rounded Appearance border differed by one color level, reversing
+sides on the repeat. Computed styles matched. The appearance selector in
+`web/assets/property.css` now uses the same borderless finish as sign-in,
+keeping its focus outline and geometry. Comparison thresholds and the
+immutable baseline are unchanged. The final runs used a fresh checkout.
+
+The initial full local run passed 180 cases and failed the single
+Chromium comparison described above. The final local and GitHub runs each
+passed all 181 browser tests and 805 non-browser tests. The local frontend
+suite passed all 30 cases. The focused Studio server run passed 20 tests.
+The combined Studio and sign-in browser selection passed nine cases.
+CI restored 49 tables with exact row digests. Both dependency audits passed.
+The configured Python audit skips the editable app. The test client emitted
+Starlette and AnyIO deprecation warnings. Render returned no error or fatal
+application entries in the samples taken since the deployments.
+
+A subsequent check with an attachment and Web enabled
+(`PYTHONPATH=.:tests .venv/bin/python ../../research/studio/parcel-demo.py`)
+failed on the accessible name of the preview button. The visible file size
+was absent from the name. The Word export succeeded and
+`unzip -t ../../research/studio/Parcel-review.docx` passed. The follow-up
+[PR #63](https://github.com/lupu-spec/Landwolf/pull/63) addresses the label.
+
+The exact-version hosted checks read the previous release table until the
+record commits land. These record commits trigger fresh checks against
+the observed deployments.
+
+The search sample used the public query “NASA Artemis mission updates”.
+Search results can change. No paid inference, live purchases or real owner
+credentials were used. PDF ingestion reads selectable text. Office imports
+do not recalculate spreadsheets, run macros or preserve every layout detail.
+HTTPS checks verified both runtime IDs and version, health, payment mode,
+signed-out account boundaries, redirects and deployed assets, including the
+PDF modules. Chromium checked sign-in and recovery on phone and desktop.
+
 ## v0.28.0 — LandWolf Property Search
 
 [PR #61](https://github.com/lupu-spec/Landwolf/pull/61) updates
