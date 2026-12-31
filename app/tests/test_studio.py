@@ -139,7 +139,7 @@ def test_live_models_and_chat(client, owner_signed_in, upstream):
         {"done": True},
     ]
     assert len(upstream) == 4
-    assert json.loads(upstream[-1].content) == BODY | {"max_tokens": 1024, "stream": True}
+    assert json.loads(upstream[-1].content) == BODY | {"max_tokens": 8192, "stream": True}
     images = {"files": ["data:image/png;base64,AA==", "data:video/mp4;base64,AA=="]}
     spec = BODY | {
         "messages": [MSG | images],
@@ -153,6 +153,20 @@ def test_live_models_and_chat(client, owner_signed_in, upstream):
     assert [p["type"] for p in sent["messages"][1]["content"]] == ["text", "image_url", "video_url"]
     assert client.post("/api/auth/logout", headers=headers, json={}).status_code == 200
     assert client.post(BASE + "/run", json=BODY, headers=headers).status_code == 401
+
+
+@pytest.mark.parametrize("limit", [256, 8192, 64000])
+def test_default_output(limit):
+    from dataclasses import replace
+
+    from landwolf.studio_requests import chat
+
+    model = replace(REFERENCE[0], output=limit)
+    assert chat(Run.model_validate(BODY), model)["max_tokens"] == min(limit, 8192)
+    for chosen in [1, limit]:
+        assert (
+            chat(Run.model_validate(BODY | {"max_tokens": chosen}), model)["max_tokens"] == chosen
+        )
 
 
 def test_dynamic_catalog():

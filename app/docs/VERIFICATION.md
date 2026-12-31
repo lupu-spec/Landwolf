@@ -1,5 +1,14 @@
 # LandWolf verification
 
+## Studio gap wave 1 — Chat (review branch)
+
+Local checks passed through types and frontend units, 25 Studio API cases and
+six Chromium Studio flows. The live-stream fixture holds the reply before
+completion and checks inert HTML, code, table, list, citation, scroll position,
+regeneration rollback and confirmed editing with files. An initial Ruff line
+length finding in the fixture was corrected and rechecked. Full cross-browser
+and disposable database results belong to the PR gates. No live model calls.
+
 ## v0.29.1 — AI Studio panes and browser control
 
 [PR #63](https://github.com/lupu-spec/Landwolf/pull/63) adds independent Files

@@ -30,7 +30,7 @@ class Run(Contract):
     model: str = Field(max_length=128)
     messages: list[Turn] = Field(min_length=1, max_length=MAX_MESSAGES, repr=False)
     system: str = Field(default="", max_length=16000, repr=False)
-    max_tokens: int = Field(default=1024, ge=1, le=1_000_000, strict=True)
+    max_tokens: int = Field(default=8192, ge=1, le=1_000_000, strict=True)
     temperature: float | None = Field(default=None, ge=0, le=2, strict=True)
     effort: str = Field(default="", max_length=10)
     options: dict[str, Any] = Field(default_factory=dict, max_length=32, repr=False)
@@ -94,7 +94,8 @@ def attachment(value: str, allow_video: bool, link: bool = False) -> str:
 
 def chat(run: Run, model: Model) -> dict[str, Any]:
     check(run.messages[-1].role == "user", "End with a user message.")
-    check(not run.options and run.max_tokens <= model.output, "Check output limit and options.")
+    budget = run.max_tokens if "max_tokens" in run.model_fields_set else min(8192, model.output)
+    check(not run.options and budget <= model.output, "Check output limit and options.")
     messages: list[dict[str, Any]] = []
     system = run.system
     if run.browser:
@@ -131,7 +132,7 @@ def chat(run: Run, model: Model) -> dict[str, Any]:
         messages.append({"role": turn.role, "content": parts})
     payload: dict[str, Any] = {
         "model": model.id,
-        "max_tokens": run.max_tokens,
+        "max_tokens": budget,
         "messages": messages,
         "stream": True,
     }

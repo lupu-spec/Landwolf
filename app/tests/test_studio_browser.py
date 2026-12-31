@@ -119,7 +119,7 @@ def test_studio_stream_and_handoff(browser_server):
         page.locator("#handoff").click()
         brief = page.get_by_label("Editable handoff").input_value()
         assert "Initial message" in brief and "Second opinion" in brief and "fixture" not in brief
-        assert sent[0]["max_tokens"] == 1024
+        assert sent[0]["max_tokens"] == 8192
         assert sent[1]["model"] == "glm-5.4-uncensored" and len(sent[1]["messages"]) == 3
         assert "fixture" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
         browser.close()
@@ -414,4 +414,105 @@ def test_studio_panes(browser_server, kind, width):
         )
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not errors
+        browser.close()
+
+
+def connected_studio(page, origin):
+    def models(route):
+        data = route.fetch(headers={**route.request.headers, "x-xfield-key": ""}).json()
+        route.fulfill(json=data | {"source": "server"})
+
+    page.route("**/api/admin/studio/models", models)
+    page.goto(origin + "/studio")
+    page.locator("#email").fill("owner-fixture@example.com")
+    page.locator("#password").fill("Test-only passphrase 847!")
+    page.locator("#auth-submit").click()
+    expect(page.locator("#connection")).to_have_text("API connected")
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_live_markdown_and_revisions(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        page.evaluate(r"""() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => {
+            if (!url.endsWith('/studio/run')) return fetch(url, options);
+            return new Response(new ReadableStream({start(c) {
+              window.push = obj => {
+                c.enqueue(new TextEncoder().encode(JSON.stringify(obj)+'\n'));
+                if (obj.done || obj.error) c.close();
+              };
+            }}));
+          }
+        }""")
+        page.locator("#controls").click()
+        expect(page.get_by_label("Max output tokens")).to_have_value("8192")
+        page.locator("#close").click()
+        page.locator("#file").set_input_files(
+            {"name": "data.txt", "mimeType": "text/plain", "buffer": b"notes"}
+        )
+        prompt = page.locator("#prompt")
+        prompt.fill("Original")
+        send = page.locator("#send")
+        send.click()
+        page.wait_for_function("!!window.push")
+        page.evaluate(
+            "obj=>push(obj)",
+            {
+                "sources": [
+                    {"title": "Study", "url": "https://example.org/", "date": "", "snippet": "Test"}
+                ]
+            },
+        )
+        page.evaluate(
+            "obj=>push(obj)",
+            {
+                "text": "# Title\n\n- Study [1]\n\n<img src=x>\n\n|A|B|\n|-|-|\n|c|d|\n\n"
+                "```js\nlet v"
+            },
+        )
+        expect(page.locator(".assistant h2")).to_have_text("Title")
+        expect(page.locator("li .citation")).to_have_count(1)
+        expect(page.locator(".assistant table td").last).to_have_text("d")
+        expect(page.locator(".assistant pre")).to_have_text("let v")
+        expect(page.locator(".assistant img")).to_have_count(0)
+        expect(page.locator(".assistant")).to_contain_text("<img src=x>")
+        page.evaluate("obj=>push(obj)", {"text": " = 1;\n```\n\n" + "line\n\n" * 100})
+        expect(page.locator(".assistant pre")).to_contain_text("let v = 1;")
+        expect(send).to_have_accessible_name("Stop generation")
+        log = page.locator("#messages")
+        log.evaluate("e=>e.scrollTop=0")
+        page.evaluate("push({text:'end'})")
+        expect(page.locator(".assistant")).to_contain_text("end")
+        page.evaluate("push({done:true})")
+        expect(send).to_have_accessible_name("Send message")
+        assert log.evaluate("e=>e.scrollTop") == 0
+        prompt.fill("Follow up")
+        send.click()
+        page.evaluate("push({text:'Second'}); push({done:true})")
+        regen = page.get_by_role("button", name="Regenerate", exact=True)
+        expect(regen).to_have_count(1)
+        prompt.fill("Unsent")
+        regen.click()
+        page.evaluate("push({error:'Service unavailable'})")
+        expect(page.locator("#notice")).to_contain_text("Service unavailable")
+        expect(page.locator(".assistant").last).to_contain_text("Second")
+        regen.click()
+        page.evaluate("push({text:'New answer'}); push({done:true})")
+        expect(page.locator(".assistant")).to_have_count(2)
+        expect(page.locator(".assistant").last).to_contain_text("New answer")
+        expect(prompt).to_have_value("Unsent")
+        expect(page.locator("#capacity")).to_contain_text("4 / 100")
+        edit = page.get_by_role("button", name="Edit here").first
+        edit.click()
+        expect(prompt).to_have_value("Unsent")
+        page.once("dialog", lambda d: d.accept())
+        edit.click()
+        expect(page.locator(".assistant")).to_have_count(0)
+        expect(prompt).to_have_value("Original")
+        expect(page.locator("#attachments")).to_contain_text("data.txt")
+        expect(page.locator("#capacity")).to_contain_text("0 / 100")
         browser.close()
