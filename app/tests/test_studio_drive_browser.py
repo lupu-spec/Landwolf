@@ -186,6 +186,12 @@ def test_review_public_research(browser_server):
         expect(panel.locator(".reader-body")).to_be_visible()
         expect(page.locator("#attachments")).to_contain_text("maps.example.org.json")
         assert reads == [{"url": site}] and not frames and len(sent) == 4
+        expect(page.locator("#save-state")).to_have_text("Saved locally")
+        page.reload()
+        expect(page.locator("#attachments")).to_contain_text("maps.example.org.json")
+        expect(panel.locator(".browse-address input")).to_have_value(site)
+        expect(approve).to_have_count(0)
+        assert reads == [{"url": site}] and not frames and len(sent) == 4
         ask(5)
         assert sent[-1]["pages"] == [
             {"url": site, "title": "Plans", "snippet": "Verified page extract"}

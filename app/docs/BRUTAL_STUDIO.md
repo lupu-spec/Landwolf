@@ -141,8 +141,8 @@ records. A handoff or download remains separate from local history.
 The 32 MiB encoded limit includes document drafts and attachments. Studio
 prioritizes the active chat and recent conversations that fit. The footer
 names chats left out of storage. They remain in the open tab for export.
-Storage can be unavailable or evicted by the browser. Wait for a reply to
-finish before leaving. In-flight generation, unsaved writes and local Undo
+Storage can be unavailable or evicted by the browser. Wait for the reply
+to finish and **Saved locally** to appear before reloading. In-flight generation, unsaved writes and local Undo
 are not resumable.
 
 

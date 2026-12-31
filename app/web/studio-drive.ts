@@ -25,6 +25,7 @@ type Plan = {
 };
 type Extract = { title: string; url: string; text: string };
 type BrowserContext = {
+  contents?: string;
   page?: Page;
   url: string;
   title: string;
@@ -35,7 +36,13 @@ const contexts = new WeakMap<File, BrowserContext>();
 // An attachment can survive reload. Authority over a helper tab cannot.
 export function sourceFor(file: File) {
   const data = contexts.get(file);
-  if (data) return { url: data.url, title: data.title, snippet: data.snippet };
+  if (data)
+    return {
+      url: data.url,
+      title: data.title,
+      snippet: data.snippet,
+      contents: data.contents,
+    };
 }
 export function restoreSource(
   file: File,
@@ -182,6 +189,7 @@ export function drive(
       { type: "application/json" },
     );
     contexts.set(file, {
+      contents: data,
       page: tab,
       title: title.slice(0, 200),
       url,

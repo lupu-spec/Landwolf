@@ -8,6 +8,11 @@ const limit = 32 * 1024 * 1024;
 const encoder = new TextEncoder();
 const savedFiles = new WeakMap<File, Promise<string>>();
 async function fileData(file: File) {
+  // Browser attachments were just serialized here in the tab. Keep the known
+  // text instead of starting another asynchronous FileReader before navigation.
+  const source = sourceFor(file);
+  if (source?.contents)
+    return { name: file.name, type: file.type, data: "", source };
   let data = savedFiles.get(file);
   if (!data) {
     data = new Promise<string>((resolve, reject) => {
@@ -22,13 +27,13 @@ async function fileData(file: File) {
     name: file.name,
     type: file.type,
     data: await data,
-    source: sourceFor(file),
+    source,
   };
 }
 type StoredFile = Awaited<ReturnType<typeof fileData>>;
 function unpack({ name, type, data, source }: StoredFile) {
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  const file = new File([bytes], name, { type });
+  const file = new File([source?.contents ?? bytes], name, { type });
   savedFiles.set(file, Promise.resolve(data));
   restoreSource(file, source);
   return file;
@@ -184,6 +189,7 @@ export async function workspace(
   models: Model[],
   revoked: () => void,
   report: (note: string) => void,
+  progress: (text: string) => void,
 ) {
   if (!/^[a-f0-9]{64}$/.test(grant.key) || !/^[a-f0-9]{64}$/.test(grant.owner))
     throw new Error();
@@ -227,6 +233,7 @@ export async function workspace(
   async function save(value: Work) {
     if (closed) return;
     const ticket = ++version;
+    progress("Saving…");
     try {
       const data: Snapshot = {
         chats: [],
@@ -257,12 +264,16 @@ export async function workspace(
       if (closed || ticket !== version) return;
       const tx = db.transaction(table, "readwrite");
       tx.objectStore(table).put({ iv, data: encrypted }, owner);
-      tx.onabort = () =>
-        report(
-          "Studio could not save locally. Export your work before leaving.",
-        );
+      tx.onabort = () => {
+        if (ticket === version && !closed)
+          report(
+            "Studio could not save locally. Export your work before leaving.",
+          );
+      };
       tx.oncomplete = () => {
-        if (ticket === version && !closed && omitted.length)
+        if (closed || ticket !== version) return;
+        if (!omitted.length) progress("Saved locally");
+        else
           report(
             "32 MiB limit. Left out of local history: " + omitted.join(", "),
           );

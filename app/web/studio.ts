@@ -92,6 +92,10 @@ const hideRail = () => document.body.classList.remove("open");
 let local: Awaited<ReturnType<typeof workspace>> | undefined;
 let leaving = false;
 function storageNotice(note: string) {
+  if (leaving) return;
+  byId("save-state").textContent = note.startsWith("32 MiB")
+    ? "Partially saved"
+    : "Check storage";
   byId("privacy").textContent = note;
 }
 function persist() {
@@ -1537,6 +1541,9 @@ async function restoreWork() {
         location.reload();
       },
       storageNotice,
+      (text) => {
+        if (!leaving) byId("save-state").textContent = text;
+      },
     );
     if (leaving) {
       store.close();
