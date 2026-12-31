@@ -56,11 +56,26 @@ def test_appearance_across_feature_surfaces(browser_server, engine, width):
         page.get_by_label("Password", exact=True).fill("Test-only passphrase 847!")
         page.locator("#auth-submit").click()
         expect(page.locator(".property-card").first).to_be_visible()
+        expect(page.locator("#workspace-title")).to_have_text("Property Search")
+        expect(page.locator(".brand img")).to_have_js_property("naturalWidth", 1536)
+        expect(page.locator("#workspace-terrain")).to_have_attribute("aria-hidden", "true")
+        source = page.locator("#source-filter")
+        assert source.evaluate("el => el.closest('form')?.id === 'search-form'")
+        if width < 640:
+            assert source.evaluate(
+                "el => el.clientWidth >= document.querySelector('#location').clientWidth - 2"
+            )
+
         for mode in ("dark", "light"):
             appearance.select_option(mode)
             expect(page.locator("html")).to_have_attribute("data-theme", mode)
             expect(page.locator("#workspace-title")).to_have_css(
                 "color", "rgb(241, 242, 246)" if mode == "dark" else "rgb(32, 35, 43)"
+            )
+            expect(page.locator("#workspace-terrain")).to_be_visible()
+            expect(page.locator(".site-header")).to_have_css("background-color", "rgb(14, 17, 24)")
+            expect(page.locator("#search-submit")).to_have_css(
+                "background-color", "rgb(35, 101, 218)"
             )
             assert_surface(page, ".search-bar", mode)
             assert_surface(page, ".property-card", mode)
@@ -118,6 +133,7 @@ def test_appearance_across_feature_surfaces(browser_server, engine, width):
         expect(appearance).to_have_value("system")
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         page.emulate_media(media="print")
+        expect(page.locator("#workspace-terrain")).to_be_hidden()
         assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == (
             "rgb(255, 255, 255)"
         )
