@@ -211,7 +211,10 @@ def test_studio_web_and_documents(browser_server, kind, width):
             page.locator("#file").set_input_files(
                 {"name": name, "mimeType": "application/octet-stream", "buffer": data}
             )
-            page.get_by_role("button", name="Preview " + name, exact=True).click()
+            size = f"{max(1, (len(data) + 999) // 1000)} KB"
+            button = page.get_by_role("button", name=f"Preview {name} {size}", exact=True)
+            expect(button.locator("small")).to_have_text(size)
+            button.click()
 
         examples = [
             (

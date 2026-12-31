@@ -615,12 +615,9 @@ function attachments() {
         current.files.splice(i, 1);
         attachments();
       });
-    open.append(
-      icon("file"),
-      el("span", "", f.name),
-      el("small", "", fileSize(f)),
-    );
-    open.ariaLabel = "Preview " + f.name;
+    const size = fileSize(f);
+    open.append(icon("file"), el("span", "", f.name), el("small", "", size));
+    open.ariaLabel = `Preview ${f.name} ${size}`;
     remove.ariaLabel = "Remove " + f.name;
     chip.append(open, remove);
     row.append(chip);
