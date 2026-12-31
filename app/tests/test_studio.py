@@ -1,6 +1,8 @@
 """XField wire contracts on a fake transport. No live accounts, prompts or charges."""
 
+import base64
 import json
+import secrets
 from collections import Counter
 
 import httpx
@@ -15,6 +17,8 @@ BASE = studio.PREFIX
 KIMI = REFERENCE[0].id
 MSG = {"role": "user", "content": "Hello"}
 BODY = {"model": KIMI, "messages": [MSG]}
+APP = "https://canvas.example.org/play/"
+COMMAND = {"channel": "a" * 32, "step": {"action": "launch", "url": APP}}
 JOB = {"model": "pinkcherry-1.8", "request_id": "job-1", "action": "poll"}
 
 
@@ -84,6 +88,7 @@ def test_no_anonymous_access(client):
         ("/search", {"query": "test"}),
         ("/read", {"url": "https://example.org/"}),
         ("/storage", {}),
+        ("/browser", COMMAND),
     ):
         assert client.post(BASE + path, json=body).status_code == 401
 
@@ -98,6 +103,7 @@ def test_no_customer_access(client, signed_in, upstream):
         ("/search", {"query": "test"}),
         ("/read", {"url": "https://example.org/"}),
         ("/storage", {}),
+        ("/browser", COMMAND),
     ):
         assert client.post(BASE + path, headers=signed_in, json=body).status_code == 403
     assert not upstream
@@ -116,6 +122,7 @@ def test_csrf_and_missing_key(client, owner_signed_in, upstream):
             ("/search", {"query": "test"}),
             ("/read", {"url": "https://example.org/"}),
             ("/storage", {}),
+            ("/browser", COMMAND),
         ):
             assert (
                 client.post(BASE + path, headers=owner_signed_in | headers, json=data).status_code
@@ -604,3 +611,143 @@ def test_owner_local_storage_grant(client, owner_signed_in, upstream):
     assert client.post(BASE + "/storage", json={}, headers=owner_signed_in).json() == grant
     assert client.post("/api/auth/logout", headers=owner_signed_in, json={}).status_code == 200
     assert client.post(BASE + "/storage", json={}, headers=owner_signed_in).status_code == 401
+
+
+def test_github_reader(client, owner_signed_in, reader, upstream, monkeypatch):
+    repo = "https://github.com/example/editor"
+    folder = repo + "/tree/main/docs"
+    file = repo + "/blob/main/docs/help.md"
+    entries = [
+        {"type": "dir", "html_url": folder},
+        {"type": "file", "html_url": "https://other.test/"},
+    ]
+    calls = []
+
+    def document(text):
+        return {"type": "file", "encoding": "base64", "content": base64.b64encode(text).decode()}
+
+    def respond(request):
+        assert request.headers["host"] == "api.github.com"
+        assert request.url.host == "93.184.216.34"
+        assert request.extensions["sni_hostname"] == "api.github.com"
+        for field in ("x-xfield-key", "authorization", "cookie", "x-csrf-token"):
+            assert field not in request.headers
+        path = request.url.raw_path.decode()
+        calls.append(path)
+        data = {
+            "/repos/example/editor/contents": entries,
+            "/repos/example/editor/readme": document(
+                b"Try the browser: https://canvas.example.org/play/"
+            ),
+            "/repos/example/editor/contents/docs?ref=main": [{"type": "file", "html_url": file}],
+            "/repos/example/editor/contents/docs/help.md?ref=main": document(
+                b"  code\n" + b"x" * 31000
+            ),
+            "/repos/example/editor/contents/binary?ref=main": document(b"x\0y"),
+        }.get(path)
+        status = 200 if data else (429 if "limited" in path else 404)
+        return httpx.Response(status, stream=httpx.ByteStream(json.dumps(data).encode()))
+
+    monkeypatch.setattr(
+        studio.studio_read,
+        "reader_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(respond)),
+    )
+
+    def read(url):
+        return client.post(
+            BASE + "/read", headers=owner_signed_in | {"X-XField-Key": "fixture"}, json={"url": url}
+        )
+
+    root = read(repo + ".git").json()
+    assert not root["frame_allowed"] and root["url"] == repo and folder in root["text"]
+    assert APP in root["text"] and "other.test" not in root["text"]
+    assert file in read(folder).json()["text"]
+    text = read(file).json()["text"]
+    assert text.startswith("  code\n") and len(text) <= 30000 and text.endswith("[File truncated]")
+    assert read(repo + "/blob/main/binary").status_code == 502
+    assert read(repo + "/blob/main/missing").status_code == 502
+    assert "limited" in read(repo + "/blob/main/limited").text
+    for invalid in ("?signed=test", "/tree/main/%2e%2e", "/blob/main/a%2fb"):
+        assert read(repo + invalid).status_code == 422
+    assert len(calls) == 7 and not upstream
+
+
+def test_browser_worker_contract(client, owner_signed_in, upstream, monkeypatch):
+    config = client.app.state.settings
+    config.browser_worker = ""
+    headers = owner_signed_in | {"X-XField-Key": "fixture"}
+
+    def post(step):
+        return client.post(BASE + "/browser", headers=headers, json=COMMAND | {"step": step})
+
+    assert post(COMMAND["step"]).status_code == 503
+    config.browser_worker = "https://worker.example.org"
+    config.browser_secret = SecretStr(secrets.token_hex(24))
+    config.browser_app = APP
+    assert client.post(BASE + "/models", headers=headers, json={}).json()["browser_app"] == APP
+    assert (
+        client.post(BASE + "/run", headers=headers, json=BODY | {"browser": True}).status_code
+        == 200
+    )
+    assert APP in json.loads(upstream[-1].content)["messages"][0]["content"]
+    calls = []
+    revision = "b" * 32
+
+    def respond(request):
+        assert str(request.url) == "https://worker.example.org/step"
+        assert (
+            request.headers["authorization"] == "Bearer " + config.browser_secret.get_secret_value()
+        )
+        assert not {"cookie", "x-csrf-token", "x-xfield-key"}.intersection(request.headers)
+        data = json.loads(request.content)
+        assert data["channel"] != COMMAND["channel"]
+        calls.append(data)
+        if len(calls) > 1:
+            return httpx.Response(409)
+        return httpx.Response(
+            200,
+            stream=httpx.ByteStream(
+                json.dumps({"revision": revision, "image": "/9j/AA=="}).encode()
+            ),
+        )
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    assert post(COMMAND["step"]).json()["revision"] == revision
+    point = {"action": "tap", "revision": revision, "x": 1279, "y": 799}
+    for invalid in (
+        {"action": "launch", "url": "https://other.example.org/"},
+        point | {"x": 1280},
+        point | {"y": -1},
+        point | {"x": False},
+        point | {"script": "alert()"},
+        {"action": "type", "text": "a\n", "revision": revision},
+        {"action": "key", "key": "Control+V", "revision": revision},
+    ):
+        assert post(invalid).status_code == 422
+    assert post(point).status_code == 409
+    assert len(calls) == 2 and calls[0]["channel"] == calls[1]["channel"]
+
+
+@pytest.mark.parametrize("reason", ["length", "stop"])
+def test_empty_model_reply(client, owner_signed_in, monkeypatch, reason):
+    def respond(req):
+        if req.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": KIMI, "name": REFERENCE[0].name}]})
+        item = {"choices": [{"delta": {"reasoning": "hidden"}, "finish_reason": reason}]}
+        return httpx.Response(200, text="data: " + json.dumps(item) + "\n\ndata: [DONE]\n\n")
+
+    monkeypatch.setattr(
+        studio, "client", lambda secret: httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    )
+    reply = client.post(
+        BASE + "/run", headers=owner_signed_in | {"X-XField-Key": "fixture"}, json=BODY
+    )
+    assert reply.status_code == 200 and "hidden" not in reply.text
+    message = json.loads(reply.text.splitlines()[-1])["error"]
+    assert ("output limit" in message) == (reason == "length")

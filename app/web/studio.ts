@@ -17,7 +17,9 @@ import {
   sourceList,
   type Source,
 } from "./studio-markdown";
+import { driveRequest, promptLink, stepFence } from "./studio-navigation";
 import { browserData } from "./studio-drive";
+import type { LiveStep } from "./studio-visual";
 import { browserPane } from "./studio-browser";
 import { readText } from "./studio-reader";
 import { terrain } from "./studio-terrain";
@@ -47,6 +49,7 @@ type Catalog = {
   models: Model[];
   source: "offline" | "server" | "tab";
   warning: string;
+  browser_app?: string;
 };
 type WebSearch = { scope: string; query: string };
 export type Message = Line & {
@@ -58,6 +61,7 @@ export type Message = Line & {
   note?: string;
   proposed?: boolean;
   research?: boolean;
+  guided?: boolean;
   allowProposal?: boolean;
   job?: { model: string; request_id: string; kind: Kind };
   links?: string[];
@@ -131,11 +135,11 @@ function leave() {
   local?.close();
   local = undefined;
   task?.abort();
+  browserTool.clear();
   csrf = "";
   key = "";
   preferences.clear();
   filesTool.clear();
-  browserTool.clear();
   clearDocuments();
   conversations.length = 0;
   if (current) {
@@ -182,6 +186,7 @@ async function api(
     {
       method: "POST",
       signal: signal || AbortSignal.timeout(60000),
+      keepalive: route === "browser" && !signal,
       headers: {
         "Content-Type": "application/json",
         "X-LandWolf-Client": "web",
@@ -192,7 +197,7 @@ async function api(
     },
   );
   if (response.status === 401 || response.status === 403) {
-    await exit();
+    if (!leaving) await exit();
     throw new Error("Sign in again.");
   }
   if (!response.ok)
@@ -290,6 +295,9 @@ function modelChange(m: Model) {
       ),
     );
     starter("file", "Analyze a file", () => file.click());
+    starter("globe", "Browse a repo", () =>
+      fill("Use the browser to inspect this repository: "),
+    );
     starter("bulb", "Brainstorm", () =>
       fill(
         "Give me three distinct approaches, the tradeoffs and a recommendation for ",
@@ -792,6 +800,23 @@ const browserTool = browserPane(
   },
   attachOne,
   persist,
+  async (body, signal) => (await api("browser", body, signal, "")).json(),
+  () => {
+    if (
+      task ||
+      leaving ||
+      dialog.open ||
+      current.search ||
+      revisionId !== undefined ||
+      current.files.length ||
+      !current.model.images ||
+      current.model.kind !== "chat"
+    ) {
+      info("Use a vision chat model with no other attachments or search.");
+      return;
+    }
+    void submit(undefined, { step: { action: "look" } });
+  },
 );
 messages.addEventListener("click", (event) => {
   const cite = event.target;
@@ -914,6 +939,41 @@ function revisit(index: number, mode: "edit" | "fork" | "retry") {
   prompt.focus();
   if (mode === "retry") void submit();
 }
+function proposeStep(line: Message, selected: Model, originals: File[]) {
+  const navigate = (target: Navigation) => {
+    if (!readyToContinue(line, selected)) return false;
+    void submit(undefined, target);
+    return true;
+  };
+  if (
+    line.guided &&
+    catalog.browser_app &&
+    selected.images &&
+    selected.kind === "chat"
+  ) {
+    const visual = browserTool.visual.proposal(
+      line.content,
+      catalog.browser_app,
+      line,
+      selected.name,
+      (step) => navigate({ step }),
+    );
+    if (visual) return visual;
+  }
+  return browserTool.proposal(
+    line.content,
+    originals,
+    selected.name,
+    (file) => {
+      if (!readyToContinue(line, selected) || !attachOne(file)) return false;
+      prompt.value =
+        "Review this updated browser view and continue my previous request. Stop when complete.";
+      void submit();
+      return true;
+    },
+    line.guided ? navigate : undefined,
+  );
+}
 function render(preservePosition = false) {
   const top = preservePosition && !following() ? messages.scrollTop : undefined;
   const count = current.lines.length;
@@ -949,39 +1009,15 @@ function render(preservePosition = false) {
         !line.proposed &&
         line.content &&
         index === current.lines.length - 1
-          ? browserTool.proposal(
-              line.content,
+          ? proposeStep(
+              line,
+              selected,
               current.lines[index - 1]?.originals || [],
-              selected.name,
-              (file) => {
-                if (
-                  task ||
-                  current.lines.at(-1) !== line ||
-                  current.model !== selected ||
-                  selected.kind !== "chat" ||
-                  current.files.length ||
-                  prompt.value ||
-                  current.search ||
-                  revisionId !== undefined ||
-                  dialog.open ||
-                  !attachOne(file)
-                )
-                  return false;
-                prompt.value =
-                  "Review this updated browser view and continue my previous request. Stop when complete.";
-                void submit();
-                return true;
-              },
             )
           : undefined;
       if (proposal) line.proposed = true;
       const visible = line.proposed
-        ? line.content
-            .replace(
-              /(?:^|\n)```(?:landwolf|json)\s*\n\{[^\n]{1,1500}\}\s*\n```\s*$/,
-              "",
-            )
-            .trim()
+        ? line.content.replace(stepFence, "").trim()
         : line.content;
       if (visible) item.append(markdown(visible, line.sources));
       if (line.sources?.length)
@@ -1229,7 +1265,143 @@ const tracking = [
   "Checking the web for fresh tracks…",
   "Checking one last lead. Probably a squirrel…",
 ];
-async function submit(replay?: Message) {
+type Navigation = { url: string } | { query: string } | { step: LiveStep };
+function readyToContinue(line: Message, selected: Model) {
+  if (
+    task ||
+    leaving ||
+    current.lines.at(-1) !== line ||
+    current.model !== selected ||
+    selected.kind !== "chat" ||
+    current.files.length ||
+    prompt.value ||
+    current.search ||
+    revisionId !== undefined ||
+    dialog.open
+  ) {
+    info("The draft or chat changed. Send your instructions to continue.");
+    return false;
+  }
+  return true;
+}
+
+function reviewConnectedTab() {
+  const tab = browserTool.tabReview();
+  if (!tab) return false;
+  const model = current.model,
+    chat = current,
+    draft = prompt.value;
+  openDialog("Share this connected tab?");
+  const approve = button("Share and send", () => {}, "primary");
+  approve.onclick = (event) => {
+    if (
+      !event.isTrusted ||
+      !approve.isConnected ||
+      !dialog.open ||
+      current !== chat ||
+      current.model !== model ||
+      prompt.value !== draft ||
+      task
+    )
+      return;
+    const file = tab.take();
+    if (!file) {
+      info("The tab changed. Close this view and review it again.");
+      return;
+    }
+    if (!attachOne(file)) return;
+    dialog.close();
+    void submit();
+  };
+  content.append(
+    el(
+      "p",
+      "",
+      "Review the page text and controls to share with " +
+        model.name +
+        " for one reply.",
+    ),
+    el("pre", "tab-review", tab.contents),
+    actions(
+      approve,
+      button("Cancel", () => dialog.close()),
+    ),
+  );
+  return true;
+}
+
+function reviewLink(url: URL) {
+  const draft = prompt.value,
+    chat = current,
+    selected = current.model;
+  const github = url.hostname === "github.com";
+  const live = selected.images > 0 && url.href === catalog.browser_app;
+  openDialog(
+    live
+      ? "Start desktop browser?"
+      : github
+        ? "Open public repository?"
+        : "Open public page?",
+  );
+  const proceed = (read: boolean) => {
+    if (
+      task ||
+      leaving ||
+      !dialog.open ||
+      current !== chat ||
+      current.model !== selected ||
+      prompt.value !== draft
+    )
+      return;
+    dialog.close();
+    void submit(
+      undefined,
+      read
+        ? live
+          ? { step: { action: "launch", url: url.href } }
+          : { url: url.href }
+        : false,
+    );
+  };
+  const approve = button("Open and send", () => {}, "primary");
+  approve.onclick = (event) => {
+    if (event.isTrusted) proceed(true);
+  };
+  content.append(
+    el("strong", "page-origin", url.href),
+    el(
+      "p",
+      "",
+      live
+        ? "Launch the configured app in isolated Chromium. Share a screenshot with " +
+            selected.name +
+            " for one reply. Each further step needs your approval."
+        : (github
+            ? "Browser will read public GitHub files and the README when available. "
+            : "Browser will read the public page without your sign-in. ") +
+            "Send the result with your prompt to " +
+            selected.name +
+            " for one reply. Each further step needs your approval.",
+    ),
+    ...(github
+      ? [
+          el(
+            "small",
+            "",
+            catalog.browser_app && selected.images
+              ? "Interactive desktop available for " + catalog.browser_app
+              : "Reader can inspect files. Running a visual app requires a configured desktop browser and vision model.",
+          ),
+        ]
+      : []),
+    actions(
+      approve,
+      button("Send text only", () => proceed(false)),
+      button("Cancel", () => dialog.close()),
+    ),
+  );
+}
+async function submit(replay?: Message, navigation?: Navigation | false) {
   if (task) {
     task.abort();
     return;
@@ -1243,6 +1415,22 @@ async function submit(replay?: Message) {
     (current.lines.at(-2) !== replay || current.model.kind !== "chat")
   )
     return;
+  if (
+    !replay &&
+    navigation === undefined &&
+    current.model.kind === "chat" &&
+    !current.search &&
+    revisionId === undefined &&
+    !browserData(current.files).browser
+  ) {
+    const link = promptLink(prompt.value);
+    const target = link && browserTool.destination(link);
+    if (target) {
+      reviewLink(target);
+      return;
+    }
+    if (driveRequest(prompt.value) && reviewConnectedTab()) return;
+  }
   const previous = replay ? current.lines.at(-1) : undefined;
   const search = replay
     ? replay.search
@@ -1258,14 +1446,24 @@ async function submit(replay?: Message) {
     query.focus();
     return;
   }
-  if (!replay && !prompt.value.trim() && !current.files.length && !search) {
+  if (
+    !replay &&
+    !navigation &&
+    !prompt.value.trim() &&
+    !current.files.length &&
+    !search
+  ) {
     prompt.focus();
     info("Enter a prompt or attach a file.");
     return;
   }
   const m = current.model,
     controller = new AbortController();
-  const draft = prompt.value,
+  const draft =
+      prompt.value ||
+      (navigation
+        ? "Use this browser result to continue my previous request. Stop when complete."
+        : ""),
     files = replay?.originals || [...current.files];
   const revision =
     replay || revisionId === undefined ? undefined : filesTool.snapshot();
@@ -1305,6 +1503,34 @@ async function submit(replay?: Message) {
   try {
     info("");
     busy(controller);
+    let screen;
+    if (navigation && current.lines.length >= 100)
+      throw new Error("Start a new chat to continue.");
+    if (navigation && "step" in navigation) {
+      if (!m.images || files.some((f) => mediaFile(f)))
+        throw new Error(
+          "Use a vision model without other media for this step.",
+        );
+      info("Tracking the desktop view…");
+      screen = await browserTool.visual.run(
+        navigation.step,
+        line,
+        controller.signal,
+      );
+    } else if (navigation) {
+      if (files.length >= 10)
+        throw new Error("Make room for a browser attachment first.");
+      info(
+        "url" in navigation ? "Following the link…" : "Sniffing out sources…",
+      );
+      const result = await browserTool.explore(navigation, controller.signal);
+      if (controller.signal.aborted || leaving) return;
+      if (files.reduce((n, f) => n + f.size, result.size) > 20000000)
+        throw new Error(
+          "Make room for the browser result in your attachments.",
+        );
+      files.push(result);
+    }
     if (!replay && files.length) info("Reading attachments in this tab…");
     const input =
       replay ??
@@ -1323,9 +1549,19 @@ async function submit(replay?: Message) {
           ]
         : [input];
     const shared = browserData(files);
+    const guided =
+      m.kind === "chat" &&
+      !!(
+        navigation ||
+        replay?.guided ||
+        (!replay && navigation !== false && driveRequest(draft)) ||
+        current.lines.some((l) => l.guided)
+      );
+    line.guided = guided;
     const research =
       m.kind === "chat" &&
       !!(
+        guided ||
         search ||
         shared.browser ||
         (!replay && current.fromBrowser) ||
@@ -1348,6 +1584,12 @@ async function submit(replay?: Message) {
         files: entry.files,
       })),
     };
+    if (screen) {
+      // Screen bytes and the worker revision stay out of durable history and exports.
+      const latest = body.messages.at(-1)!;
+      latest.content += "\n\n" + screen.label;
+      latest.files = [screen.image];
+    }
     if (lines.length > 100 || new Blob([JSON.stringify(body)]).size > 29000000)
       throw new Error(
         "This chat is full. Start a new chat with a shorter handoff.",
@@ -1362,7 +1604,7 @@ async function submit(replay?: Message) {
       if (current.lines.length >= 100)
         throw new Error("Start a new chat to continue.");
       current.lines.push(
-        { ...input, search, research, mediaPrompt: m.kind !== "chat" },
+        { ...input, search, research, guided, mediaPrompt: m.kind !== "chat" },
         line,
       );
       prompt.value = "";
@@ -1410,7 +1652,10 @@ async function submit(replay?: Message) {
         history();
         info(line.note || "Request failed.");
       }
-    } else if (!leaving) error(e);
+    } else if (!leaving) {
+      if (controller.signal.aborted) info("Stopped. Your draft is unchanged.");
+      else error(e);
+    }
   } finally {
     window.clearInterval(ticker);
     if (!leaving) {
@@ -1455,6 +1700,7 @@ byId("collapse").onclick = () => {
 byId("scrim").onclick = hideRail;
 byId("attach").onclick = () => file.click();
 byId("logout").onclick = async () => {
+  browserTool.visual.reset();
   try {
     await api("logout", {}, undefined, "");
     await exit();

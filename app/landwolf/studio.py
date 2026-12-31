@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session, sessionmaker
 
-from landwolf import admin, auth, studio_read, studio_search
+from landwolf import admin, auth, studio_read, studio_repo, studio_search, studio_visual
 from landwolf.config import Settings
 from landwolf.studio_models import IDENTIFIER, REFERENCE, Kind, Model, discover
 from landwolf.studio_requests import Job, chat, media, read_run
@@ -89,6 +89,7 @@ async def stream_chat(secret: str, payload: dict[str, Any]) -> AsyncIterator[str
         ):
             check_status(response)
             size = 0
+            truncated = False
             output = 0
             async for line in response.aiter_lines():
                 size += len(line) + 1
@@ -100,8 +101,15 @@ async def stream_chat(secret: str, payload: dict[str, Any]) -> AsyncIterator[str
                 if row == "[DONE]":
                     if output:
                         yield event(done=True)
+                    elif truncated:
+                        yield event(
+                            error="The model reached its output limit before answering. "
+                            "Increase the limit or lower reasoning in Settings, then resend."
+                        )
                     else:
-                        yield event(error="No answer text. Try increasing the output limit.")
+                        yield event(
+                            error="The model returned no answer. Check usage before retrying."
+                        )
                     return
                 part = json.loads(row)
                 if "error" in part:
@@ -116,6 +124,7 @@ async def stream_chat(secret: str, payload: dict[str, Any]) -> AsyncIterator[str
                             return
                         yield event(text=delta)
                     if first.get("finish_reason") == "length":
+                        truncated = True
                         yield event(truncated=True)
                 usage = part.get("usage")
                 if isinstance(usage, dict):
@@ -220,7 +229,9 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
     def authorize_owner(request: Request) -> str:
         with factory() as db:
             owner = admin.require_owner(request, db, settings, write=True)
-            limit = 12 if request.url.path.endswith(("/run", "/search", "/read")) else 80
+            limit = (
+                12 if request.url.path.endswith(("/run", "/search", "/read", "/browser")) else 80
+            )
             auth.limit(db, f"studio:{request.url.path}:{owner.id}", limit)
             return owner.id
 
@@ -239,7 +250,14 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
 
     @app.post(PREFIX + "/read", dependencies=[Depends(authorize_owner)])
     async def read(body: studio_read.Read) -> dict[str, str | bool]:
-        return await studio_read.read(body.url, settings.trusted_origins)
+        repo = await studio_repo.repository(body.url, settings.trusted_origins)
+        return repo or await studio_read.read(body.url, settings.trusted_origins)
+
+    @app.post(PREFIX + "/browser", dependencies=[Depends(authorize_owner)])
+    async def browser(
+        request: Request, command: studio_visual.Command
+    ) -> studio_visual.Frame | None:
+        return await studio_visual.forward(settings, request.state.login.token_hash, command)
 
     @app.post(PREFIX + "/search", dependencies=[Depends(authorize_owner)])
     async def search(body: studio_search.Search) -> dict[str, Any]:
@@ -265,6 +283,7 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
             return {"source": "offline", "models": REFERENCE, "warning": ""}
         return {
             "source": "server" if settings.xfield_api_key else "tab",
+            "browser_app": studio_visual.configured(settings),
             "models": await catalog.load(secret, refresh=True),
             "warning": catalog.warning,
         }
@@ -283,6 +302,9 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
             raise HTTPException(422, "Web search is available in Chat mode.")
         if model.kind == "chat":
             payload = chat(spec, model)
+            app_url = studio_visual.configured(settings)
+            if app_url and model.images and spec.browser:
+                payload["messages"][0]["content"] += studio_visual.instructions(app_url)
             sources = [page.model_dump() | {"date": "Shared page"} for page in spec.pages]
             if spec.search:
                 sources.extend(await studio_search.lookup(spec.search))

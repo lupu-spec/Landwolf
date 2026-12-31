@@ -186,13 +186,19 @@ includes the original address, including its query.
 
 ## Steer the browser from chat
 
+Paste a public GitHub address into a new Chat and choose **Open and send**.
+[Browse from a prompt](STUDIO_BROWSER.md) explains public repository navigation,
+the optional one-reply continuation and the separate visual browser worker.
+
 A chat that has used Web or shared Browser material can propose **search**
 or **open** on a later reply. Read the exact terms or HTTPS address in the
 card before choosing **Approve step**. Dismiss closes it. An approved search
 sends those terms to Bing and shows the results in Browser. An approved open
 requests Reader text, displays it and attaches it for the next Send. It does
 not open the site in your signed-in browser. Failed reads leave the draft
-alone. Neither public action sends a follow-up model request. Click an HTTPS
+alone. **Approve step** never sends a follow-up model request. In a chat started
+with a browser instruction, **Approve and continue** explicitly requests one
+follow-up reply with the public result. Click an HTTPS
 citation to open the source in the pane.
 
 For authenticated pages and tab control, use the optional helper.
