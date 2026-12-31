@@ -1,6 +1,8 @@
 # LandWolf application
 
 [LandWolf AI Studio](docs/BRUTAL_STUDIO.md) is an owner-only L91 CRM workspace at `/studio`.
+The [Studio gap-closing handoff](docs/STUDIO_GAP_HANDOFF.md) is the Codex brief
+for the next interface waves.
 Use Web for a one-message web or news search. Files and Browser dock beside chat
 or pop out separately. Drive browser shares a reviewed page with chat and lets
 the owner approve individual actions on a connected tab.

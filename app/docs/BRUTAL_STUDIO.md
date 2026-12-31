@@ -11,6 +11,8 @@ The server checks the same immutable owner ID as the CRM on the page and every
 API request. A customer, subscriber or project connector cannot use it. A service
 with no configured owner denies access. No grants, signup flow or data migration
 are required.
+The [Studio gap-closing handoff](STUDIO_GAP_HANDOFF.md) is the Codex brief for
+the next owner-Studio interface waves. It is not a deployed feature list.
 
 ## Connect and work
 
