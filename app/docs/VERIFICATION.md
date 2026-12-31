@@ -10,6 +10,13 @@ attachment without a second model request, failed reads and malformed or
 unavailable controls. The helper fixture still limits continuation to one
 reply. The citation flow exercises the public pane with a blocked preview.
 
+The initial combined local run passed 846 non-browser cases and 14 Studio
+browser cases. CI for wave 1 then rejected Playwright's string-based wait
+under the existing script policy (184 passed, 1 failed). The stream test now
+observes a DOM readiness marker. Local persistence tests use direct asynchronous
+IndexedDB reads with a bounded deadline. All three affected cases passed
+locally after that change. The Studio CSP and runtime code remained unchanged.
+
 The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
 See the fifth PR's audit return for the ordered final commands and cross-engine,
 disposable PostgreSQL and security results. Production owner login, actual
