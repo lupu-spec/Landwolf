@@ -1,3 +1,5 @@
+import { wipeStudio } from "./studio-privacy";
+import { workspace } from "./studio-store";
 import { byId, element as el } from "./dom";
 import { brief, incoming, packet, type Line } from "./studio-handoff";
 import {
@@ -47,7 +49,7 @@ type Catalog = {
   warning: string;
 };
 type WebSearch = { scope: string; query: string };
-type Message = Line & {
+export type Message = Line & {
   draft?: string;
   originals?: File[];
   sources?: Source[];
@@ -58,7 +60,7 @@ type Message = Line & {
   job?: { model: string; request_id: string; kind: Kind };
   links?: string[];
 };
-type Conversation = {
+export type Conversation = {
   lines: Message[];
   model: Model;
   draft: string;
@@ -84,7 +86,31 @@ let checking = false;
 const textLimit = 500000;
 const select = (m: Model) => preferences.get(m.id) || defaults(m);
 const hideRail = () => document.body.classList.remove("open");
-function clear() {
+let local: Awaited<ReturnType<typeof workspace>> | undefined;
+let leaving = false;
+function storageNotice(note: string) {
+  byId("privacy").textContent = note;
+}
+function persist() {
+  if (!local || task || leaving || !current) return;
+  current.draft = prompt.value;
+  const files = filesTool.state(),
+    browser = browserTool.state();
+  const chats = [current, ...conversations.filter((c) => c !== current)];
+  void local.save({
+    chats,
+    drafts: files.drafts,
+    editor: files.editor,
+    preferences,
+    pane: files.visible ? "files" : browser.visible ? "browser" : "",
+    address: browser.address,
+  });
+}
+function leave() {
+  if (leaving) return;
+  leaving = true;
+  local?.close();
+  local = undefined;
   task?.abort();
   csrf = "";
   key = "";
@@ -100,8 +126,15 @@ function clear() {
   }
   document.body.replaceChildren();
 }
-function exit() {
-  clear();
+async function clear() {
+  leave();
+  if (!(await wipeStudio()))
+    window.alert(
+      "Studio data deletion is pending or unavailable. Close other tabs and clear site data in this browser.",
+    );
+}
+async function exit() {
+  await clear();
   location.replace("/");
 }
 async function session() {
@@ -109,7 +142,7 @@ async function session() {
     const response = await fetch("/api/session", { cache: "no-store" });
     const s = await response.json();
     if (!s.is_owner || !s.csrf || (csrf && s.csrf !== csrf)) {
-      exit();
+      await exit();
       return false;
     }
     csrf = s.csrf;
@@ -140,7 +173,7 @@ async function api(
     },
   );
   if (response.status === 401 || response.status === 403) {
-    exit();
+    await exit();
     throw new Error("Sign in again.");
   }
   if (!response.ok)
@@ -340,6 +373,10 @@ async function loadModels(next: string) {
     ).json();
     catalog = result;
     key = result.source === "tab" ? next : "";
+    if (!current) {
+      await restoreWork();
+      if (leaving) return;
+    }
     byId("connection").textContent =
       result.source === "offline" ? "Connect API" : "API connected";
     byId("connect").classList.toggle("online", result.source !== "offline");
@@ -419,17 +456,27 @@ function preferred() {
 }
 function editSettings() {
   const m = current.model;
-  settings(m, select(m), (next) => preferences.set(m.id, next));
+  settings(m, select(m), (next) => {
+    preferences.set(m.id, next);
+    persist();
+  });
 }
 function history(parent = byId("history"), query = "") {
   parent.replaceChildren();
   for (const chat of conversations) {
-    const title = chat.lines[0]?.content.slice(0, 90);
+    const title = (
+      chat.lines[0]?.content ||
+      chat.draft ||
+      chat.files[0]?.name ||
+      chat.search?.query ||
+      ""
+    ).slice(0, 90);
     if (
       !title ||
-      !chat.lines.some((l) =>
-        l.content.toLowerCase().includes(query.toLowerCase()),
-      )
+      (!title.toLowerCase().includes(query.toLowerCase()) &&
+        !chat.lines.some((l) =>
+          l.content.toLowerCase().includes(query.toLowerCase()),
+        ))
     )
       continue;
     const row = el("div", "row" + (current === chat ? " active" : ""));
@@ -439,8 +486,13 @@ function history(parent = byId("history"), query = "") {
         return;
       }
       conversations.splice(conversations.indexOf(chat), 1);
-      if (current === chat) newChat();
-      else history();
+      if (current === chat) {
+        current.lines = [];
+        current.draft = prompt.value = "";
+        current.files = [];
+        current.search = undefined;
+        newChat();
+      } else history();
       if (dialog.open) history(parent, query);
     });
     remove.ariaLabel = "Delete chat " + title;
@@ -458,7 +510,21 @@ function activate(next: Conversation) {
     info("Stop the current run first.");
     return;
   }
-  if (current) current.draft = prompt.value;
+  if (current) {
+    current.draft = prompt.value;
+    if (
+      current !== next &&
+      !conversations.includes(current) &&
+      (current.draft || current.files.length || current.search) &&
+      conversations.length < 30
+    )
+      conversations.unshift(current);
+  }
+  const position = conversations.indexOf(next);
+  if (position >= 0) {
+    conversations.splice(position, 1);
+    conversations.unshift(next);
+  }
   current = next;
   filesTool.update(true);
   browserTool.update([], true);
@@ -608,6 +674,7 @@ function attach(files: File[], replace?: File) {
   current.files = next;
   attachments();
   info("");
+  persist();
   return true;
 }
 function attachOne(f: File) {
@@ -685,6 +752,7 @@ const filesTool = filesPane(
   }),
   attach,
   targetDocument,
+  persist,
 );
 byId("documents").onclick = filesTool.show;
 const browserTool = browserPane(
@@ -703,6 +771,7 @@ const browserTool = browserPane(
     return true;
   },
   attachOne,
+  persist,
 );
 document.addEventListener("dragover", (e) => {
   if (e.target instanceof Element && e.target.closest(".studio-pane")) return;
@@ -1282,16 +1351,19 @@ async function submit(replay?: Message) {
         history();
         info(line.note || "Request failed.");
       }
-    } else error(e);
+    } else if (!leaving) error(e);
   } finally {
     window.clearInterval(ticker);
-    if (revision && current.lines.includes(line)) targetDocument();
-    if (!replay && search && current.lines.includes(line)) {
-      current.search = undefined;
-      searchDisplay();
+    if (!leaving) {
+      if (revision && current.lines.includes(line)) targetDocument();
+      if (!replay && search && current.lines.includes(line)) {
+        current.search = undefined;
+        searchDisplay();
+      }
+      busy();
+      render(true);
+      persist();
     }
-    busy();
-    render(true);
   }
 }
 function resize() {
@@ -1310,6 +1382,7 @@ dialog.onclose = () => {
   if (!dialog.open) {
     content.replaceChildren();
     if (current) filesTool.update();
+    persist();
   }
 };
 byId("expand").onclick = () => {
@@ -1324,8 +1397,8 @@ byId("scrim").onclick = hideRail;
 byId("attach").onclick = () => file.click();
 byId("logout").onclick = async () => {
   try {
-    await api("logout");
-    exit();
+    await api("logout", {}, undefined, "");
+    await exit();
   } catch (e) {
     error(e);
   }
@@ -1380,10 +1453,29 @@ document.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     newChat();
+    persist();
     prompt.focus();
   }
 });
-window.addEventListener("pagehide", clear);
+byId("clear-studio").onclick = async () => {
+  if (
+    !window.confirm(
+      "Clear all Studio chats, drafts, files and preferences in this browser and disconnect this tab?",
+    )
+  )
+    return;
+  await clear();
+  location.reload();
+};
+window.addEventListener("pagehide", leave);
+for (const event of ["input", "change", "click"])
+  document.addEventListener(event, (e) => {
+    if (
+      e.target instanceof Element &&
+      !e.target.closest(".studio-pane, #dialog, #logout, #clear-studio")
+    )
+      persist();
+  });
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
@@ -1391,12 +1483,52 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && csrf) void session();
 });
 terrain(byId("terrain"));
+async function restoreWork() {
+  try {
+    const grant = await (await api("storage", {}, undefined, "")).json();
+    const store = await workspace(
+      grant,
+      catalog.models,
+      () => {
+        leave();
+        location.reload();
+      },
+      storageNotice,
+    );
+    if (leaving) {
+      store.close();
+      return;
+    }
+    const saved = store.work;
+    if (saved) {
+      for (const [id, s] of saved.preferences) preferences.set(id, s);
+      conversations.push(
+        ...saved.chats.filter(
+          (c) => c.lines.length || c.draft || c.files.length || c.search,
+        ),
+      );
+      if (saved.chats[0]) activate(saved.chats[0]);
+      await filesTool.restore(saved);
+      browserTool.restore(saved.address, saved.pane === "browser");
+    }
+    local = store;
+  } catch {
+    if (!leaving)
+      storageNotice(
+        "Browser storage unavailable. Work stays in this tab only. Export before leaving.",
+      );
+  }
+}
 async function init() {
   main.inert = true;
   byId("rail").inert = true;
   if (await session()) await loadModels("");
-  main.inert = false;
-  byId("rail").inert = false;
+  if (leaving) return;
+  const covered =
+    document.body.classList.contains("docked") &&
+    matchMedia("(max-width: 879px)").matches;
+  main.inert = covered;
+  byId("rail").inert = covered;
   if (!current && document.body.contains(main)) {
     openDialog("Studio unavailable");
     content.append(

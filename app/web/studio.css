@@ -1891,3 +1891,13 @@ header [aria-expanded="true"] {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+#privacy {
+  overflow-wrap: anywhere;
+  max-height: 100%;
+  overflow: auto;
+  padding: 0 8px;
+}
+#clear-studio {
+  font-size: 13px;
+  color: var(--muted);
+}

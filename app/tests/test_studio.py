@@ -83,6 +83,7 @@ def test_no_anonymous_access(client):
         ("/job", JOB),
         ("/search", {"query": "test"}),
         ("/read", {"url": "https://example.org/"}),
+        ("/storage", {}),
     ):
         assert client.post(BASE + path, json=body).status_code == 401
 
@@ -96,6 +97,7 @@ def test_no_customer_access(client, signed_in, upstream):
         ("/job", JOB),
         ("/search", {"query": "test"}),
         ("/read", {"url": "https://example.org/"}),
+        ("/storage", {}),
     ):
         assert client.post(BASE + path, headers=signed_in, json=body).status_code == 403
     assert not upstream
@@ -113,6 +115,7 @@ def test_csrf_and_missing_key(client, owner_signed_in, upstream):
             ("/job", JOB),
             ("/search", {"query": "test"}),
             ("/read", {"url": "https://example.org/"}),
+            ("/storage", {}),
         ):
             assert (
                 client.post(BASE + path, headers=owner_signed_in | headers, json=data).status_code
@@ -584,3 +587,17 @@ def test_reader_limits(client, owner_signed_in, reader, headers, data, status):
     if status == 200:
         assert len(res.json()["text"]) == 30000 and len(res.json()["excerpt"]) == 550
         assert res.json()["frame_allowed"]
+
+
+def test_owner_local_storage_grant(client, owner_signed_in, upstream):
+    response = client.post(
+        BASE + "/storage", json={}, headers=owner_signed_in | {"X-XField-Key": "fixture"}
+    )
+    assert response.status_code == 200
+    grant = response.json()
+    assert set(grant) == {"owner", "key"} and all(len(v) == 64 for v in grant.values())
+    assert "fixture" not in response.text and "csrf" not in response.text
+    assert response.headers["cache-control"] == "no-store" and not upstream
+    assert client.post(BASE + "/storage", json={}, headers=owner_signed_in).json() == grant
+    assert client.post("/api/auth/logout", headers=owner_signed_in, json={}).status_code == 200
+    assert client.post(BASE + "/storage", json={}, headers=owner_signed_in).status_code == 401

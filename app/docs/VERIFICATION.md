@@ -1,5 +1,20 @@
 # LandWolf verification
 
+## Studio gap wave 4 — Owner restore (review branch)
+
+Format, lint, types, 31 frontend units, 61 Studio API tests and build passed.
+The first storage fixture lacked a JSON body and the first Clear test targeted
+the hidden rail. Both were corrected. Three WebKit flows passed before a
+Chromium timing failure led to deferring the connected indicator until restore
+finishes. Typecheck, lint, build and ten Chromium flows passed after that fix.
+Final cross-engine results are tracked with the PR checks.
+
+Checks cover reload, session replacement, sign-out, confirmed Clear, missing
+owner access, CSRF, tab-key exclusion, regular settings and UTF-8 size
+boundaries. Shared sign-out hooks in app.ts and lupuspec.ts only discard
+Studio storage. Encrypted browser snapshots use an owner-only session key.
+No server transcript table, customer access or new dependency.
+
 ## Studio gap wave 3 — Documents (review branch)
 
 Local format, lint, types, frontend units, 60 Studio API cases, build and eight

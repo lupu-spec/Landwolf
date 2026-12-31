@@ -131,6 +131,7 @@
         <div id="history"></div>
       </div>
       <div class="rail-end">
+        <button id="clear-studio">Clear Studio data</button>
         <button id="connect">
           <svg><use href="#i-key" /></svg
           ><span id="connection">Connect API</span><span class="dot"></span>
@@ -267,8 +268,11 @@
         <div id="notice" role="status"></div>
       </section>
       <footer>
-        <svg><use href="#i-lock" /></svg>Private session<span>·</span>Chats stay
-        in this tab until you leave
+        <svg><use href="#i-lock" /></svg>
+        <span id="privacy"
+          >Work stays in this browser until sign-out or Clear Studio data.
+          LandWolf stores no Studio transcripts on the server.</span
+        >
       </footer>
     </main>
     <dialog aria-labelledby="dialog-title" id="dialog">

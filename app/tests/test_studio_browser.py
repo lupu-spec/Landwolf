@@ -4,10 +4,29 @@ import json
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error, expect, sync_playwright
 from test_browser import browser_server as browser_server
 
 pytestmark = pytest.mark.browser
+
+
+def dock_popup(popup, name, pane):
+    # Dock closes the clicked window. Chromium can report that close before
+    # Playwright acknowledges the click. Require the close AND the visible dock.
+    target = popup.get_by_role("button", name="Dock " + name, exact=True)
+    expect(target).to_be_visible()
+    expect(target).to_be_enabled()
+    with popup.expect_event("close", timeout=5000):
+        try:
+            target.click()
+        except Error as exc:
+            if type(exc).__name__ != "TargetClosedError" or "performing click action" not in str(
+                exc
+            ):
+                raise
+    assert popup.is_closed()
+    expect(pane).to_be_visible()
+    expect(pane.get_by_role("button", name="Pop out " + name, exact=True)).to_be_visible()
 
 
 @pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
@@ -67,7 +86,7 @@ def test_studio(browser_server, kind, width):
         expect(page.get_by_role("link", name="Open LandWolf AI Studio")).to_be_visible()
         page.get_by_role("link", name="Open LandWolf AI Studio").click()
         expect(page.locator("#context")).to_have_text("1M context")
-        expect(page.locator("#prompt")).to_have_value("")
+        expect(page.locator("#prompt")).to_have_value("Review my patch")
         if width < 800:
             page.locator("#expand").click()
         page.locator("#logout").click()
@@ -122,6 +141,12 @@ def test_studio_stream_and_handoff(browser_server):
         assert sent[0]["max_tokens"] == 8192
         assert sent[1]["model"] == "glm-5.4-uncensored" and len(sent[1]["messages"]) == 3
         assert "fixture" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
+        rows = page.evaluate(STUDIO_ROWS)
+        assert len(rows) == 1 and rows[0]["fields"] == ["data", "iv"] and not rows[0]["containsKey"]
+        page.unroute("**/api/admin/studio/models")
+        page.reload()
+        expect(page.locator(".assistant")).to_have_count(2)
+        expect(page.locator("#connection")).to_have_text("Connect API")
         browser.close()
 
 
@@ -344,7 +369,7 @@ def test_studio_panes(browser_server, kind, width):
         other.get_by_label("Document text").fill("Check frontage.")
         page.locator("#show-browser").click()
         expect(page.locator("#browser-pane")).to_be_visible()
-        other.get_by_role("button", name="Dock Files").click()
+        dock_popup(other, "Files", pane)
         expect(pane.get_by_label("Document text")).to_have_value("Check frontage.")
         pane.get_by_role("button", name="Attach to chat").click()
         expect(pane).to_contain_text("Untitled.md")
@@ -415,7 +440,8 @@ def test_studio_panes(browser_server, kind, width):
         expect(page.locator("#prompt")).to_have_value(
             "County plat\nRecorded plat\nhttps://maps.example.org/plat"
         )
-        pop.get_by_role("button", name="Dock Browser").click()
+        dock_popup(pop, "Browser", panel)
+        expect(panel).to_contain_text("Recorded plat")
         panel.locator(".drive-panel>summary").click()
         panel.get_by_label("Page text to share").fill("Reviewed page text")
         panel.get_by_role("button", name="Use in chat", exact=True).click()
@@ -665,4 +691,130 @@ def test_document_revisions(browser_server):
         expect(editor).to_have_value("Later edit")
         panel.get_by_role("button", name="Attach to chat").click()
         expect(page.locator("#attachments")).to_contain_text("Response.md")
+        browser.close()
+
+
+def expect_saved_work(page):
+    # Playwright's wait_for_function may use eval, which Studio's CSP forbids.
+    assert page.evaluate(
+        "async () => { const rows = "
+        + STUDIO_ROWS
+        + """;
+        const deadline = performance.now() + 5000;
+        do {
+          if ((await rows()).length === 1) return true;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        } while (performance.now() < deadline);
+        return false;
+        }"""
+    )
+
+
+STUDIO_ROWS = """async () => {
+  const db = await new Promise((resolve,reject)=>{
+    const open=indexedDB.open('landwolf-studio');
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+  });
+  try {
+    if(!db.objectStoreNames.contains('workspace')) return [];
+    return await new Promise((resolve,reject)=>{
+      const req=db.transaction('workspace').objectStore('workspace').getAll();
+      req.onsuccess=()=>resolve(req.result.map(row=>({
+        fields:Object.keys(row).sort(),size:row.data.byteLength,
+        containsKey:JSON.stringify(row).includes('fixture') ||
+           new TextDecoder().decode(row.data).includes('fixture')
+      })));
+      req.onerror=()=>reject(req.error);
+    });
+  } finally {db.close()}
+}"""
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_studio_local_work(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        page.route(
+            "**/api/admin/studio/run",
+            lambda route: route.fulfill(body='{"text":"Durable answer"}\n{"done":true}\n'),
+        )
+        page.locator("#picker").click()
+        page.locator(".model-row button").filter(has_text="GLM 5.4").click()
+        page.locator("#controls").click()
+        page.get_by_label("Max output tokens").fill("4096")
+        page.get_by_label("System prompt").fill("Tab-only instructions")
+        page.get_by_role("button", name="Save settings").click()
+        prompt = page.locator("#prompt")
+        prompt.fill("First turn")
+        page.locator("#send").click()
+        expect(page.locator(".assistant")).to_contain_text("Durable answer")
+        prompt.fill("Unsent draft")
+        page.locator("#web-search").click()
+        page.locator("#query").fill("Public terms")
+        page.locator("#show-files").click()
+        panel = page.locator("#files-pane")
+        panel.get_by_role("button", name="New document").click()
+        editor = panel.get_by_label("Document text")
+        editor.fill("Saved version")
+        panel.get_by_label("Save format").select_option("tab")
+        panel.get_by_role("button", name="Save", exact=True).click()
+        editor.fill("Work in progress")
+        page.reload()
+        expect(page.locator(".assistant")).to_contain_text("Durable answer")
+        expect(prompt).to_have_value("Unsent draft")
+        expect(page.locator("#model-name")).to_have_text("GLM 5.4")
+        expect(page.locator("#query")).to_have_value("Public terms")
+        expect(editor).to_have_value("Work in progress")
+        page.once("dialog", lambda d: d.accept())
+        panel.get_by_role("button", name="All files").click()
+        expect(panel).to_contain_text("Untitled.md")
+        panel.get_by_role("button", name="Close Files").click()
+        page.locator("#controls").click()
+        expect(page.get_by_label("Max output tokens")).to_have_value("4096")
+        expect(page.get_by_label("System prompt")).to_have_value("")
+        page.locator("#close").click()
+        assert len(page.evaluate(STUDIO_ROWS)) == 1
+        page.locator("#clear-studio").click()
+        expect(prompt).to_have_value("Unsent draft")
+        page.once("dialog", lambda d: d.accept())
+        with page.expect_navigation():
+            page.locator("#clear-studio").click()
+        expect(page.locator("#rail:not([inert])")).to_have_count(1)
+        expect(prompt).to_have_value("")
+        expect(page.locator("#history")).to_contain_text("No chats")
+        assert not page.evaluate(STUDIO_ROWS)
+        prompt.fill("Clear me on logout")
+        expect_saved_work(page)
+        page.locator("#logout").click()
+        expect(page).to_have_url(browser_server[0] + "/")
+        assert not page.evaluate(STUDIO_ROWS)
+        browser.close()
+
+
+@pytest.mark.parametrize("browser_server", ["nationwide_owner"], indirect=True)
+def test_studio_other_owner_and_session_loss(browser_server):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        connected_studio(page, browser_server[0])
+        prompt = page.locator("#prompt")
+        prompt.fill("Original owner draft")
+        expect_saved_work(page)
+        page.route(
+            "**/api/admin/studio/storage",
+            lambda r: r.fulfill(json={"owner": "b" * 64, "key": "a" * 64}),
+        )
+        page.reload()
+        expect(page.locator("#rail:not([inert])")).to_have_count(1)
+        expect(prompt).to_have_value("")
+        assert not page.evaluate(STUDIO_ROWS)
+        prompt.fill("Different owner")
+        expect_saved_work(page)
+        page.route("**/api/admin/studio/run", lambda r: r.fulfill(status=403, json={}))
+        page.locator("#send").click()
+        expect(page).to_have_url(browser_server[0] + "/")
+        assert not page.evaluate(STUDIO_ROWS)
         browser.close()

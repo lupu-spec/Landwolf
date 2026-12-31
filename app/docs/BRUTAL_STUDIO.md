@@ -26,7 +26,7 @@ are required.
    each model opens its official instructions and code. Chat defaults to
    Kimi K3.1 Pro when present. The initial limit is 8,192 output tokens or the
    model limit if lower, including reasoning.
-   Settings apply per model for this tab. Increase the output budget if reasoning
+   Output settings apply per model in this browser. Increase the output budget if reasoning
    consumes the response. Switching chat models shares earlier chat turns with
    the next selected model on Send. Start a new chat for a clean context.
    Watch Markdown and citations appear as the reply arrives. Scrolling up
@@ -39,7 +39,7 @@ are required.
    supported models. Kimi accepts MP4, MOV or WebM up to five minutes and reads
    frames only. The app limits combined attachments to 20 MB per send and the
    serialized request, including retained context, to 29 MB. A conversation can
-   hold 100 messages and a tab can hold 30 conversations. Keep a handoff before
+   hold 100 messages and Studio can hold 30 conversations. Keep a handoff before
    leaving. Do not include credentials or unapproved customer information.
 5. Image and video modes send a single prompt and current references. Select
    the output size, duration and other supported settings. Krea and LTX take
@@ -110,10 +110,40 @@ text for the pending file. Replacing a file leaves the original on your device.
   **Save** for Word, Markdown, plain text, or **Print / PDF** through the print
   dialog. Word exports keep basic headings and paragraphs. Save a response
   table as Excel or CSV, or copy and download a fenced code block.
-- **Keep in this tab** saves a working draft under Documents. Up to 20 drafts
-  can be reopened or removed while the tab is open. Closing an editor without
-  saving discards unsaved edits. **Attach to chat** adds a Markdown copy to
-  your pending message. Download a local copy before reloading or leaving.
+- **Keep in Documents** saves one of up to 20 working drafts.
+  **Attach to chat** adds a Markdown copy to your pending message. Download
+  important work before signing out.
+
+## Local history and privacy
+
+Work stays in this browser profile until sign-out or **Clear Studio data**.
+LandWolf does not store Studio transcripts on its server. Studio requests
+an owner-only encryption key for the active login and saves an encrypted
+IndexedDB snapshot. A different login cannot decrypt it. Signing out, losing
+the owner session or confirming Clear Studio data removes the local database.
+Other open Studio tabs close their database connection and reload. Clear
+also disconnects the tab key. An offline or closed browser cannot detect
+revocation until the next session check.
+
+Reload restores chats, pending text and files, document drafts and the active
+editor, selected catalog models, search terms, ordinary output settings and
+the dock. Browser restores the public address without its query or fragment.
+Choose Go to load it again. Pop-outs do not reopen automatically. Use one
+Studio tab at a time. Concurrent edits are not merged.
+
+The snapshot excludes the API key, CSRF token, helper connection, system
+prompt, advanced JSON, pending approvals, generated media and result links.
+Use **Connect API** again after reload unless a server key is configured.
+Use **Refresh result** to request new links. Shared browser text and uploaded
+files are part of the conversation. Never enter production secrets or CRM
+records. A handoff or download remains separate from local history.
+
+The 32 MiB encoded limit includes document drafts and attachments. Studio
+prioritizes the active chat and recent conversations that fit. The footer
+names chats left out of storage. They remain in the open tab for export.
+Storage can be unavailable or evicted by the browser. Wait for a reply to
+finish before leaving. In-flight generation, unsaved writes and local Undo
+are not resumable.
 
 
 ## Work beside chat
@@ -122,8 +152,8 @@ Select **Files** or **Browser** in the header. Drag the divider or focus it
 and use the left and right arrows. On smaller screens the active pane fills
 the window. Use the diagonal arrow to pop it out and the panel icon to dock
 it again. You can put Files and Browser in separate windows and keep chat
-open. Keep Studio open while working. Closing a pane keeps its work in this
-tab. Reloading or leaving Studio clears its state and closes the pop-outs.
+open. Closing a pane keeps its work in the tab but ends revision Undo.
+Reloading closes the pop-outs and restores one docked pane.
 
 **Files** includes drafts, attachments and text replies in the current
 conversation. Open a file to work in the editor. Drop another file on the
@@ -213,7 +243,7 @@ For the return trip, paste the reply or load a file in **Handoff → Import**, t
 text. Imported labels cannot set system instructions. The studio does not read
 another account's sessions, run commands, apply patches or silently sync.
 
-Tab history is held in memory. A handoff includes extracted document text, prompts,
+A handoff includes extracted document text, prompts,
 search citations and answer text. It omits binary files, media links, system settings and key
 fields. Check the text for sensitive content before sharing. Exported copies
 remain on your device or in the receiving service. LandWolf does not persist

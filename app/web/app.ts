@@ -1,3 +1,4 @@
+import { wipeStudio } from "./studio-privacy";
 import { setupFocusVisibility } from "./focus-visibility";
 import { setupSourceFilter, type SourceOption } from "./source-filter";
 import { sourceLink } from "./source-links";
@@ -347,6 +348,7 @@ function notify(message: string): void {
 }
 
 function clearSession(): void {
+  void wipeStudio();
   csrf = "";
   sourceFilter.clear();
   isOwner = false;
@@ -1900,6 +1902,7 @@ void (async () => {
       const badge = document.querySelector(".environment-tag");
       if (badge) badge.textContent = "STAGING";
     }
+    if (!info.authenticated || !info.is_owner) void wipeStudio();
     if (info.authenticated && !accountLinkOpen) await enterWorkspace(info);
   } catch {
     byId("auth-message").textContent =

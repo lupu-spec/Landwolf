@@ -57,12 +57,15 @@ export function browserPane(
   read: (url: string, signal: AbortSignal) => Promise<Extract>,
   add: (text: string) => boolean,
   attach: (f: File) => boolean,
+  save: () => void,
 ) {
   const pane = new Pane("Browser", check);
   const address = el("input"),
     scope = el("select"),
     view = el("div", "browse-view");
   const name = browserName();
+  for (const event of ["click", "paneopen", "paneclose"])
+    pane.node.addEventListener(event, () => queueMicrotask(save));
   address.placeholder = "Search or enter an HTTPS address";
   address.ariaLabel = "Search or enter an HTTPS address";
   address.autocomplete = "off";
@@ -154,6 +157,7 @@ export function browserPane(
       pos = history.length - 1;
     } else history[pos] = item;
     paint();
+    save();
   }
   async function search(query: string, scope: string, replace = false) {
     if (!query || query.length > 300) {
@@ -397,6 +401,21 @@ export function browserPane(
   bar.after(privacy);
   paint();
   return {
+    state() {
+      const url = destination(address.value);
+      return {
+        visible: !pane.node.hidden,
+        address: url ? url.origin + url.pathname : "",
+      };
+    },
+    restore(url: string, visible: boolean) {
+      if (visible) pane.show();
+      const safe = destination(url);
+      if (safe) {
+        address.value = safe.href;
+        pane.note.textContent = "Press Go to reopen this public page.";
+      }
+    },
     proposal: controller.proposal,
     open(source: Source) {
       pane.show();
