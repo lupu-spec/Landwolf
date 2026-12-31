@@ -1,5 +1,136 @@
 # LandWolf verification
 
+## v0.28.0 — LandWolf Property Search
+
+[PR #61](https://github.com/lupu-spec/Landwolf/pull/61) updates
+`web/index.html`, `web/app.ts` and `web/assets/property.css`. Signed-in
+pages use Studio’s terrain, wordmark, type, panels and blue controls.
+Search groups Data source with the other filters. The form still submits
+the same fields. Listings, maps, property details, research, saved Hunts,
+coverage, feedback, membership, CRM, finances, account dialogs and chat
+share the selected palette. Auto follows the device. The navigation dock
+still scrolls, supports touch and moves to the bottom on phones.
+
+`tests/test_theme_browser.py` now also checks the logo, header, Search
+button, source selector and the terrain’s screen and print behavior.
+`scripts/check_package.py` requires the new stylesheet in both artifacts.
+`README.md` and `docs/APPEARANCE.md` describe the controls. The edits to
+`landwolf/version.py`, `package.json`, `pyproject.toml` and `uv.lock` only
+change the application version. `package-lock.json` also includes a patch
+for the secret scanner’s development dependency. The database schema,
+runtime dependencies, login, permissions, payments and model access did
+not change.
+
+- Staging `f960ac8aa28efc0f40496b01206307dda4c4b5cb` went live at 2026-12-31 03:44:08 UTC in Render deployment `dep-dcqsugn40ujc73c15pog`.
+- Production `d61309b257c728de40ccf73750a2139694eb84e6` went live at 2026-12-31 03:46:39 UTC in Render deployment `dep-dcqsvk0473hc73c4ncog`.
+
+The candidate `c88e762f0d5eb8367f2bcf9c6b4eee080a9d65f5` and both deployments
+share tree `0d110d00b5b32cdbafa74757885bed1e74296215`.
+[Application checks](https://github.com/lupu-spec/Landwolf/actions/runs/52891656254),
+[legacy tests](https://github.com/lupu-spec/Landwolf/actions/runs/52891656241)
+and [factory checks](https://github.com/lupu-spec/Landwolf/actions/runs/52891656238)
+passed. CI verified a disposable PostgreSQL backup and restore and ran the
+independent responsive header comparisons in Chromium and WebKit.
+
+Commands ran in app/ except as noted. Passed means exit 0. Local browser
+tests used the Playwright Python v1.62.0-noble image. Database checks used
+a disposable PostgreSQL 18 container. Git checks ran from the repository root.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check` | Passed |
+| `uv sync --frozen --dev` | Passed |
+| `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts` | Passed |
+| `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts` | Passed |
+| `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed |
+| `.venv/bin/pytest -q tests/test_studio.py` | Passed |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed |
+| `.venv/bin/python scripts/check_postgres.py` | Passed |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_landing_browser.py tests/test_theme_browser.py tests/test_dock_browser.py tests/test_mobile_research_browser.py` | Passed |
+| `.venv/bin/pytest -q -m browser` | Passed |
+| `.venv/bin/python -m build` | Passed |
+| `.venv/bin/python scripts/check_package.py` | Passed |
+| `.venv/bin/bandit -r landwolf` | Passed |
+| `.venv/bin/pip-audit --local --skip-editable` | Passed |
+| `npm audit --audit-level=moderate` | Passed |
+| `npm run secrets` | Passed |
+| `git diff --check` | Passed |
+| `git status --short` | Passed |
+| `.venv/bin/python scripts/check_restore.py` in GitHub Actions | Passed |
+| `PYTHONPATH=. .venv/bin/pytest -q` in archive/legacy | Passed, 53 tests |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `npm ci --no-fund` and `npm run build` with Dockerfile frontend inputs | Passed |
+| `.venv/bin/python ../../research/property/hosted-property.py staging f960ac8aa28efc0f40496b01206307dda4c4b5cb` | Passed |
+| `.venv/bin/python ../../research/property/hosted-property.py production d61309b257c728de40ccf73750a2139694eb84e6` | Passed |
+| `.venv/bin/ruff format tests/test_theme_browser.py scripts/check_package.py` and `.venv/bin/ruff check tests/test_theme_browser.py scripts/check_package.py` | Passed |
+| `node_modules/.bin/prettier --write web/assets/property.css web/index.html web/app.ts` and `npm run build` | Passed |
+| `PYTHONPATH=.:tests .venv/bin/python -u ../../research/property/inspect_ui.py axe full` | Passed, 27 Chromium views |
+| `.venv/bin/pytest -q -m browser tests/test_dock_browser.py tests/test_header_css_browser.py` | Failed on the initial stylesheet in Chromium, resolved in the full suite |
+| `PYTHONPATH=.:tests .venv/bin/python -u ../../research/property/compare.py 390 834 1440` | Initial mismatch reproduced, then passed with the corrected stylesheet |
+| `cmp web/assets/property.css landwolf/static/assets/property.css` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_mobile_research_browser.py -k 390` | Passed after the keyboard layout correction, 2 targeted cases |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_landing_browser.py tests/test_theme_browser.py` | Passed, 15 tests |
+| `.venv/bin/pytest -q -m browser tests/test_theme_browser.py tests/test_dock_browser.py` | Passed, 14 tests |
+| `npm update js-yaml --package-lock-only --ignore-scripts --no-fund` and `npm ls js-yaml` | Passed, development tools now use 4.3.3 |
+| `git diff --cached --check` and `npm run secrets` | Passed |
+| `sha256sum web/assets/landwolf-logo.jpg` | Passed, digest matches original |
+| `git diff --exit-code --stat` comparing the release trees to the tested branch | Passed |
+
+The first visual review showed a clipped source option on narrow displays
+and a hard edge on the terrain. A full row for the field on phones and a
+soft edge on the contour drawing fixed those issues. Repeat local axe scans
+and overflow checks found no issues in the tested views. Search was checked
+at 320, 390, 834, 1280 and 1440 pixels. Both themes were checked on desktop
+with a synthetic owner account, including details, chat and the admin panels.
+
+The initial [header comparison](https://github.com/lupu-spec/Landwolf/actions/runs/52889273347)
+failed on the 390 px signed-in Light screenshot. Local comparisons isolated
+the difference to the page background visible at the rounded corners of
+the dock in both modes. The CSS shorthand fixed only the bottom layer, so
+the gradient varied with document height. Applying background attachment
+to all layers keeps the gradient relative to the viewport. The focused
+comparison matched computed styles, header and dock pixels on all three
+widths in both modes. The original header tests and comparison thresholds
+are unchanged.
+
+The [phone research checks](https://github.com/lupu-spec/Landwolf/actions/runs/52890039801)
+also found that the dock took 76 px while typing. The existing limit is
+72 px. Lowering the specificity of the styling rules restored the compact
+keyboard layout. The 390 px cases passed in both engines. A partial local
+browser run was stopped for this fix and replaced by a fresh full run.
+
+The first dependency audit flagged
+[GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
+in the secret scanner’s js-yaml 4.3.2. Only this development dependency
+was updated to 4.3.3. An early secret scan started while npm was still
+installing and could not find secretlint. After installation the repeated
+secret scans and dependency audits passed.
+
+The final local and hosted runs each passed 30 frontend unit tests,
+798 non-browser cases and 179 browser cases. The separate 27-case local
+browser selection also passed. CI verified matching row digests across 49
+tables after restoration. An intermediate CI header job hit the time limit.
+The final run passed both engines in 611.54 seconds without changes to the
+limit or comparison rules. Render reported no error or fatal application
+entries in the samples since deployment on either service.
+
+The hosted release checks triggered by the code pushes read the previous
+deployment IDs. The record commits trigger fresh checks against the new IDs.
+The editable application itself is excluded by the configured pip-audit
+command. Its installed dependencies were checked.
+
+Read-only HTTPS checks on each site verified its version, commit, health,
+billing mode, anonymous session, CRM and Studio denials, security headers and
+asset digests. Chromium at 390 and 1440 pixels verified the supplied logo,
+both sign-in choices, recovery, the Studio redirect and the property stylesheet.
+No production owner credentials, paid model calls or live purchases were used.
+
 ## v0.27.0 — LandWolf workspace sign-in
 
 [PR #60](https://github.com/lupu-spec/Landwolf/pull/60) updates the landing
