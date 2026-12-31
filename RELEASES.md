@@ -1,5 +1,21 @@
 # LandWolf release log
 
+## v0.29.0 — AI Studio search and documents
+
+[PR #62](https://github.com/lupu-spec/Landwolf/pull/62) adds one-message web
+and news searches in [AI Studio](https://landwolf.ai/studio). The owner can
+review search terms, open numbered sources and keep links with handoffs.
+Wolf-themed progress messages appear until the reply begins. The Documents menu
+opens local file previews, a Markdown editor and temporary drafts. Replies
+can be exported as Word, text, Markdown or print-ready documents. Tables
+support Excel and CSV downloads. L91 owner checks and billing are unchanged.
+
+- Staging `7c69d36e4354799428d5f8f1f84fb740b915c3c8` went live at 2026-12-31 04:58:25 UTC in Render deployment `dep-dcqu1cajnfac738m6fs0`.
+- Production `4cd28326ed38efda1b86f1f0fe05fdfa20ee1337` went live at 2026-12-31 05:02:41 UTC in Render deployment `dep-dcqu34o8v5cc73adjm6g`.
+
+See [Studio instructions](app/docs/BRUTAL_STUDIO.md) and
+[release checks](app/docs/VERIFICATION.md).
+
 ## v0.28.0 — LandWolf Property Search
 
 [PR #61](https://github.com/lupu-spec/Landwolf/pull/61) brings AI Studio’s
@@ -1061,8 +1077,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.28.0 | `d61309b257c728de40ccf73750a2139694eb84e6` | 2026-12-31 03:46:39 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.28.0 | `f960ac8aa28efc0f40496b01206307dda4c4b5cb` | 2026-12-31 03:44:08 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.29.0 | `4cd28326ed38efda1b86f1f0fe05fdfa20ee1337` | 2026-12-31 05:02:41 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.29.0 | `7c69d36e4354799428d5f8f1f84fb740b915c3c8` | 2026-12-31 04:58:25 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
