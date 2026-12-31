@@ -25,6 +25,11 @@ flows and three supplemental checks passed after that change. The latter cover
 committed research test now checks the saved attachment, address, absent
 approval card and request counts across reload.
 
+Secretlint flagged a literal invalid Basic authentication URL in the Reader
+fixture. The fixture now constructs the rejected URL with HTTPX. All 15
+invalid-destination cases passed again. Both Reader and the combined branch
+passed the unchanged secret scan. No credentials or scanner exclusions added.
+
 The five review branches start at `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
 See the fifth PR's audit return for the ordered final commands and cross-engine,
 disposable PostgreSQL and security results. Production owner login, actual
