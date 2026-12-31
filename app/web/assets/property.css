@@ -88,7 +88,13 @@
     filter: invert(1) contrast(1.12);
     mix-blend-mode: screen;
   }
-  .site-header:has(#main-nav:not([hidden])) :is(.theme-control, #signout) {
+  /* Match the borderless appearance selector on the sign-in page. */
+  .site-header:has(#main-nav:not([hidden])) .theme-control {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .site-header:has(#main-nav:not([hidden])) #signout {
     background: var(--surface);
     border: 1px solid #394456;
     box-shadow: none;
