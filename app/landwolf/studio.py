@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session, sessionmaker
 
-from landwolf import admin, auth
+from landwolf import admin, auth, studio_search
 from landwolf.config import Settings
 from landwolf.studio_models import IDENTIFIER, REFERENCE, Kind, Model, discover
 from landwolf.studio_requests import Job, chat, media, read_run
@@ -251,9 +251,23 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
         model = next((m for m in await catalog.load(secret) if m.id == spec.model), None)
         if model is None:
             raise HTTPException(422, "Refresh the model list and select an available model.")
+        if spec.search and model.kind != "chat":
+            raise HTTPException(422, "Web search is available in Chat mode.")
         if model.kind == "chat":
+            payload = chat(spec, model)
+            sources: list[dict[str, str]] = []
+            if spec.search:
+                sources = await studio_search.lookup(spec.search)
+                studio_search.ground(payload, spec.search, sources)
+
+            async def answer() -> AsyncIterator[str]:
+                if sources:
+                    yield event(sources=sources)
+                async for row in stream_chat(secret, payload):
+                    yield row
+
             return StreamingResponse(
-                stream_chat(secret, chat(spec, model)),
+                answer(),
                 media_type="application/x-ndjson",
                 headers={"X-Accel-Buffering": "no"},
             )

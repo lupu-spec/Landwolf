@@ -10,6 +10,7 @@ from pydantic import Field, ValidationError
 
 from landwolf.schemas import Contract
 from landwolf.studio_models import IDENTIFIER, Model
+from landwolf.studio_search import Search
 
 MAX_BODY = 29_000_000
 MAX_FILE = 20_000_000
@@ -23,6 +24,7 @@ class Turn(Contract):
 
 
 class Run(Contract):
+    search: Search | None = None
     model: str = Field(max_length=128)
     messages: list[Turn] = Field(min_length=1, max_length=MAX_MESSAGES, repr=False)
     system: str = Field(default="", max_length=16000, repr=False)
