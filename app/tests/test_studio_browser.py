@@ -441,6 +441,7 @@ def test_live_markdown_and_revisions(browser_server):
           window.fetch = (url, options) => {
             if (!url.endsWith('/studio/run')) return fetch(url, options);
             return new Response(new ReadableStream({start(c) {
+              document.body.dataset.streamReady = "yes";
               window.push = obj => {
                 c.enqueue(new TextEncoder().encode(JSON.stringify(obj)+'\n'));
                 if (obj.done || obj.error) c.close();
@@ -458,7 +459,7 @@ def test_live_markdown_and_revisions(browser_server):
         prompt.fill("Original")
         send = page.locator("#send")
         send.click()
-        page.wait_for_function("!!window.push")
+        expect(page.locator("body")).to_have_attribute("data-stream-ready", "yes")
         page.evaluate(
             "obj=>push(obj)",
             {
