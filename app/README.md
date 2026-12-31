@@ -5,6 +5,13 @@ Use Web for a one-message web or news search. Files and Browser dock beside chat
 or pop out separately. Drive browser shares a reviewed page with chat and lets
 the owner approve individual actions on a connected tab.
 
+## Local CAD
+
+The Studio owner can open **Local CAD** from the sidebar or at `/studio/cad`.
+Edit OpenSCAD, create dimensioned parts, and export STL or DXF in the browser.
+The CAD tools use the bundled CADAM engine and require no model API key.
+See [Local CAD](docs/LOCAL_CAD.md) for examples and limits.
+
 ## Owner-approved factory runs (v0.21.0 candidate)
 
 CRM can send an approved Software request directly to the paired local runner and

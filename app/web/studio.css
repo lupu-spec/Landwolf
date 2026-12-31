@@ -154,6 +154,7 @@ nav {
   padding-bottom: 20px;
 }
 nav button,
+nav a,
 #connect {
   justify-content: start;
   color: #d3d9e4;

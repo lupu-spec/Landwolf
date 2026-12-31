@@ -204,6 +204,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "img-src 'self' data: https: blob:; media-src https: blob:; frame-src https:; "
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
+        elif request.url.path in {"/studio/cad", "/studio/cad/engine.js"}:
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            # Only the isolated CAD worker may compile WebAssembly. It has no network access.
+            policy = (
+                "script-src 'wasm-unsafe-eval'; worker-src 'none'"
+                if request.url.path.endswith("/engine.js")
+                else "script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src 'self'"
+            )
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; connect-src 'none'; base-uri 'none'; "
+                "frame-ancestors 'none'; form-action 'none'; " + policy
+            )
         elif request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         elif request.url.path in {"/", "/lupuspec"} or request.url.path.startswith("/assets/"):

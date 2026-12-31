@@ -426,3 +426,22 @@ def test_browser_context_and_action_guidance(client, owner_signed_in, upstream, 
         instructions = data["messages"][0]["content"]
         assert "human approval" in instructions and "untrusted" in instructions
         assert "Recorded easement" in data["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("path", ["/studio/cad", "/studio/cad/engine.js"])
+def test_cad_protected(client, path, upstream):
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == (401 if path.endswith(".js") else 303)
+    assert response.headers["cache-control"] == "no-store"
+    assert "connect-src 'none'" in response.headers["content-security-policy"]
+    assert ("wasm-unsafe-eval" in response.headers["content-security-policy"]) == path.endswith(
+        ".js"
+    )
+    assert not upstream
+
+
+def test_cad_rejects_nonowners(client, signed_in, upstream):
+    client.app.state.settings.owner_account_id = "00000000-0000-0000-0000-000000000001"
+    assert client.get("/studio/cad").status_code == 403
+    assert client.get("/studio/cad/engine.js").status_code == 403
+    assert not upstream
