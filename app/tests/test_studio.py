@@ -522,7 +522,7 @@ def test_reader_public_redirect(client, owner_signed_in, reader, upstream):
         "https://10.0.0.1",
         "https://169.254.169.254/latest",
         "https://[::1]/",
-        "https://user:pass@example.org",
+        str(httpx.URL("https://example.org").copy_with(username="reader", password="invalid")),
         "https://@example.org",
         "https://example.org:8443",
         "https://landwolf.ai",
