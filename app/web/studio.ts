@@ -1360,6 +1360,33 @@ byId("collapse").onclick = () => {
 };
 byId("scrim").onclick = hideRail;
 byId("attach").onclick = () => file.click();
+byId("switch-workspace").onclick = () => {
+  const leave = () => location.assign("/");
+  if (
+    !conversations.length &&
+    !prompt.value &&
+    !current?.files.length &&
+    !cad.querySelector("iframe")
+  ) {
+    leave();
+    return;
+  }
+  openDialog("Switch workspace?");
+  const another = link("Open chooser in a new tab", "/");
+  another.onclick = () => dialog.close();
+  content.append(
+    el(
+      "p",
+      "",
+      "Leaving Studio clears this tab’s chats, drafts and local CAD models. Open the chooser in a new tab to keep your work here.",
+    ),
+    actions(
+      button("Stay in Studio", () => dialog.close()),
+      button("Leave Studio", leave),
+      another,
+    ),
+  );
+};
 byId("logout").onclick = async () => {
   try {
     await api("logout");
