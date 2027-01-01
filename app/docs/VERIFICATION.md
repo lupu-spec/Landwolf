@@ -1,5 +1,87 @@
 # LandWolf verification
 
+## v0.32.1 — Direct Studio entry and signed-in workspace choice
+
+[PR #73](https://github.com/lupu-spec/Landwolf/pull/73) added the chooser
+and both switch controls. The v0.32.0 hosted account checks passed. During
+public link inspection, the anonymous crawler encountered the hidden
+`/studio` link and received the required 303 to the Studio sign-in page.
+Both public audits failed on that response. With redirect following disabled,
+`.venv/bin/pytest -q -m 'not browser' tests/test_public_pages.py -k test_public_document -x`
+reproduced it locally (exit 1).
+
+[PR #74](https://github.com/lupu-spec/Landwolf/pull/74) changes that link in
+`web/index.html` to `/?open=studio`, strengthens `tests/test_public_pages.py`
+to check the first response and updates version metadata. The existing
+server access checks and hosted acceptance script are unchanged. Opening
+[LandWolf](https://landwolf.ai/) while signed in as the owner still presents
+both workspaces. Guests and expired sessions see the appropriate sign-in form.
+See [Studio instructions](BRUTAL_STUDIO.md) and the v0.32.0 entry below for
+the full workspace change and regression coverage.
+
+- Staging `676c862aaa9fd1d7acd15a3c6167906207161a85` went live at 2027-01-01 21:08:50 UTC in Render deployment `dep-dcs1b7flot8c738ln0h0`.
+- Production `d6454d4d4c7b03a56d0bf131d77a8e7c89447f91` went live at 2027-01-01 21:11:46 UTC in Render deployment `dep-dcs1clu8bjmc739lev0g`.
+
+Both commits have the tested Git tree `2b61171fe94e49bd16a2206854e73447e1bf55e1`.
+No migration was required. The v0.32.0 runtime remains schema compatible.
+
+### Candidate checks
+
+All PR checks passed on `1ac8b2724f8daf74b357c482b7473626dc41b10b`.
+[Application checks](https://github.com/lupu-spec/Landwolf/actions/runs/53194287620),
+[factory checks](https://github.com/lupu-spec/Landwolf/actions/runs/53194287469)
+and [legacy tests](https://github.com/lupu-spec/Landwolf/actions/runs/53194287601)
+include per-step commands and results. The commands below ran in `app/` unless
+specified. Passed means exit 0.
+
+| Command | Result |
+| --- | --- |
+| `uv sync --frozen --dev`, `npm ci`, `uv lock --check` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint`, `.venv/bin/mypy landwolf`, `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed, 42 tests |
+| `.venv/bin/pytest -q -m 'not browser' tests/test_public_pages.py tests/test_studio.py tests/test_version.py` | Passed, 58 focused tests |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed, 811 tests locally and in CI |
+| `.venv/bin/python scripts/check_postgres.py`, `.venv/bin/python scripts/check_restore.py` | Passed in CI on disposable PostgreSQL 18 with 49 matching table digests |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_landing_browser.py` | Passed, 7 tests including chooser, existing session, draft, logout and expiry |
+| `.venv/bin/pytest -q -m browser tests/test_accessibility_browser.py -k 'accessible_journeys and 390'` | Passed, 4 journeys |
+| `.venv/bin/pytest -q -x -m browser tests/test_header_css_browser.py`, `.venv/bin/pytest -q -m browser` | Passed in CI, 2 header comparisons and 191 browser tests |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Passed |
+| `docker build -f /workspace/scratch/landwolf.Dockerfile --secret id=proxy_ca,src="$CODEX_PROXY_CERT" -t landwolf-workspace:0.32.1 /workspace/scratch/0321-git` | Passed from a Git export with temporary CA mount. Render uses the committed Dockerfile |
+| `docker run --rm --network=none --read-only --cap-drop=ALL landwolf-workspace:0.32.1 sha256sum landwolf/static/index.html landwolf/static/studio.html landwolf/static/assets/{app.js,studio.js,studio.css,property.css,landing.css}` | Passed. The release JS entry built independently with the Docker frontend settings matched the image |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | Passed |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated feeds ready |
+| `PYTHONPATH=. pytest -q` from `archive/legacy/` | Passed in CI |
+| `git diff --check`, `git diff --check origin/main HEAD` before merge, `git diff --cached --check`, `git status --short` from the repository root | Passed |
+| `git diff --exit-code --stat origin/main origin/staging`, `git diff --exit-code --stat HEAD origin/main` at the candidate checkout after merge | Passed, same tree |
+| `.venv/bin/python /workspace/scratch/check-chooser-321.py staging 676c862aaa9fd1d7acd15a3c6167906207161a85` | Passed |
+| `.venv/bin/python scripts/check_public_seo.py --environment staging` | Passed on unchanged rerun, 60 browser measurements |
+| `.venv/bin/python /workspace/scratch/check-chooser-321.py production d6454d4d4c7b03a56d0bf131d77a8e7c89447f91` | Passed after rollout completed |
+
+Both sites served the expected version, commit, environment, health, payment
+mode, home page and five JS and CSS files. Both chooser links returned HTTP
+200 without following redirects. Signed-out requests to Studio and its CAD
+editor redirected to sign-in. The protected worker rejected anonymous access.
+Chromium verified guest login options at 390 and 1440 pixels. Production www
+redirected to the apex. Initial Render application logs showed no warnings
+or errors. The release table is updated after both deployments so that the
+hosted checks on these documentation commits use the observed runtimes.
+
+**Resolved failures.** The first staging link audit passed all link checks,
+then exited 1 on a 2.36-second load of the accessibility page. The full rerun
+passed without changing the two-second limit. That page took 0.34 seconds
+and the slowest measurement was 0.89 seconds. The first production probe
+saw the preceding version during rollout (exit 1). A fresh request verified
+the new commit and all assets. Git network operations initially exited 128
+in isolation and succeeded with network access.
+
+**Not run.** No production owner session, physical phone, manual screen-reader
+session or live purchase was used. Authenticated switching used the local
+owner fixture. Hosted checks use ordinary disposable accounts. The CI
+browsers used standard Playwright dependencies. Local Playwright ran with
+the preinstalled libraries and host detection disabled.
+
 ## v0.32.0 — Keep the session and choose a workspace
 
 [PR #73](https://github.com/lupu-spec/Landwolf/pull/73) changes the signed-in
