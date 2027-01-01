@@ -1,4 +1,4 @@
-/* The signed-out screen shares Studio's backdrop, terrain and wordmark.
+/* The landing screen shares Studio's backdrop, terrain and wordmark.
    Keep the application dock and workspace palettes intact after login. */
 body:has(#auth-view:not([hidden])) {
   isolation: isolate;
@@ -169,6 +169,76 @@ body:has(#auth-view:not([hidden])) {
 }
 #workspace-options:disabled label {
   cursor: default;
+}
+/* Keep the sign-in form out of sight while a returning session is checked. */
+#auth-view[aria-busy="true"]
+  > :is(#workspace-options, #sign-in-panel, #property-terms) {
+  visibility: hidden;
+}
+#workspace-picker nav {
+  display: grid;
+  gap: 14px;
+}
+#workspace-picker a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(12px, 3vw, 20px);
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid #43506a;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #1b2639fa, #111927fa);
+  box-shadow: 0 12px 35px #02071442;
+  color: #bfcee3;
+  font-size: 0.91rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+#workspace-picker a:is(:hover, :focus-visible) {
+  background: #203450;
+  border-color: #83b6ff;
+  outline-color: #83b6ff;
+}
+#workspace-picker svg {
+  width: clamp(42px, 9vw, 54px);
+  height: auto;
+  padding: 10px;
+  border-radius: 14px;
+  color: #a9ceff;
+  background: #253e60;
+}
+#workspace-picker a + a svg {
+  color: #9ce2dc;
+  background: #1b4249;
+}
+#workspace-picker a strong {
+  display: block;
+  color: #f3f7ff;
+  font-size: 1.2rem;
+  margin-bottom: 3px;
+}
+#workspace-picker a > span:last-child {
+  font-size: 1.45rem;
+}
+#picker-account {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 24px;
+  color: #c1cde0;
+  text-align: center;
+  font-size: 0.875rem;
+}
+#picker-account #signout {
+  background: #121b2a;
+  color: #e0ecff;
+  border: 1px solid #526581;
+  min-height: 44px;
+}
+#picker-account #signout:hover {
+  background: #233b5c;
 }
 #auth-view .auth-panel {
   border-radius: 23px;

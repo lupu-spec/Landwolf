@@ -266,11 +266,39 @@
       </div>
     </header>
     <main id="main" tabindex="-1">
-      <section id="auth-view">
+      <section id="auth-view" aria-busy="true">
         <canvas id="studio-landscape" aria-hidden="true"></canvas>
         <h1 id="workspace-choice">
           Choose your <span class="story-heading-line">workspace</span>
         </h1>
+        <div id="workspace-picker" hidden>
+          <nav aria-labelledby="workspace-choice">
+            <a id="open-property" href="/?open=property">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" />
+              </svg>
+              <span
+                ><strong>Property Search</strong> Search listings and research
+                land.</span
+              >
+              <span aria-hidden="true">→</span>
+            </a>
+            <a id="open-studio" href="/studio">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />
+              </svg>
+              <span
+                ><strong>AI Studio</strong> Chat, create media and design 3D
+                models.</span
+              >
+              <span aria-hidden="true">→</span>
+            </a>
+          </nav>
+          <div id="picker-account">
+            <span>Signed in as <strong id="picker-email"></strong></span>
+          </div>
+        </div>
         <fieldset id="workspace-options" aria-labelledby="workspace-choice">
           <label class="workspace-option">
             <input
@@ -310,7 +338,7 @@
             </svg>
           </label>
         </fieldset>
-        <div class="auth-panel">
+        <div class="auth-panel" id="sign-in-panel">
           <div class="auth-content">
             <h2 id="auth-title" class="sr-only" aria-live="polite">
               LandWolf
@@ -541,6 +569,17 @@
               <span>Signed in as</span><strong id="account-email"></strong>
             </div>
           </div>
+          <a
+            id="switch-workspace"
+            class="button secondary small"
+            href="/"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4 4-4-4 4-4" />
+            </svg>
+            Switch Workspace
+          </a>
         </div>
 
         <section

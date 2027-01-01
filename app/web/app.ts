@@ -283,11 +283,12 @@ const assistant = setupWolfAssistant({
       ? "account"
       : dialog.open
         ? "property"
-        : csrf
+        : csrf && !landing.choosing
           ? (currentView as HelpView)
           : "auth",
   }),
   navigate: async (view) => {
+    if (landing.choosing) return view === "auth";
     if (view === "auth")
       return !csrf && !byId<HTMLDialogElement>("account-dialog").open;
     if (view === "property") return Boolean(csrf && dialog.open);
@@ -607,6 +608,7 @@ async function enterWorkspace(info: SessionInfo): Promise<void> {
   if (!csrf || csrf !== sessionToken) return;
   // Expose navigation only after startup has selected the permitted initial view.
   // Otherwise its delayed response can overwrite a user's first tab selection.
+  landing.showProperty(isOwner);
   byId("auth-view").hidden = true;
   byId("workspace").hidden = false;
   byId("main-nav").hidden = false;
@@ -1888,6 +1890,10 @@ if (window.matchMedia("(max-width: 800px)").matches) {
     );
 }
 const accountLinkOpen = setupAccountActions(api, clearSession);
+// Recheck the session on history restores, including after signing out in Studio.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
 void (async () => {
   try {
     const info = await api<SessionInfo>("/api/session");
@@ -1900,10 +1906,17 @@ void (async () => {
       const badge = document.querySelector(".environment-tag");
       if (badge) badge.textContent = "STAGING";
     }
-    if (info.authenticated && !accountLinkOpen) await enterWorkspace(info);
+    if (info.authenticated && !accountLinkOpen) {
+      if (info.is_owner && landing.shouldChoose) {
+        csrf = info.csrf;
+        landing.showPicker(info.email);
+      } else await enterWorkspace(info);
+    }
   } catch {
     byId("auth-message").textContent =
       "Unable to reach LandWolf. Check your connection and try again.";
+  } finally {
+    byId("auth-view").setAttribute("aria-busy", "false");
   }
 })();
 

@@ -101,6 +101,7 @@ p {
 }
 aside {
   position: relative;
+  overflow-y: auto;
   z-index: 4;
   flex: none;
   display: flex;
@@ -154,6 +155,7 @@ nav {
   padding-bottom: 20px;
 }
 nav button,
+#switch-workspace,
 #connect {
   justify-content: start;
   color: #d3d9e4;
@@ -161,6 +163,7 @@ nav button,
   height: 43px;
 }
 nav svg,
+#switch-workspace svg,
 #connect svg {
   color: #a5afc1;
 }
@@ -223,9 +226,15 @@ kbd {
 .rail-end {
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
+#switch-workspace,
 #connect {
   width: 100%;
-  margin: 10px 0 14px;
+}
+#switch-workspace {
+  margin-top: 10px;
+}
+#connect {
+  margin: 3px 0 14px;
 }
 .dot {
   width: 7px;
