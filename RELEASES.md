@@ -1,5 +1,22 @@
 # LandWolf release log
 
+## v0.32.1 — Studio entry from the workspace chooser
+
+[PR #74](https://github.com/lupu-spec/Landwolf/pull/74) uses the existing
+Studio entry at `/?open=studio` for the chooser introduced in
+[PR #73](https://github.com/lupu-spec/Landwolf/pull/73). Owners still enter
+Studio in one click. An expired session opens the correct sign-in form.
+The landing page has direct, valid public links. The server continues to
+restrict Studio to the owner. No session, billing or schema changes.
+
+- Staging `676c862aaa9fd1d7acd15a3c6167906207161a85` went live at 2027-01-01 21:08:50 UTC in Render deployment `dep-dcs1b7flot8c738ln0h0`.
+- Production `d6454d4d4c7b03a56d0bf131d77a8e7c89447f91` went live at 2027-01-01 21:11:46 UTC in Render deployment `dep-dcs1clu8bjmc739lev0g`.
+
+Both services run the [checked source](https://github.com/lupu-spec/Landwolf/actions/runs/53194287620)
+with tree `2b61171fe94e49bd16a2206854e73447e1bf55e1`. Staging passed the full public-page
+audit before promotion. Both sites passed HTTPS identity, workspace link,
+access and asset checks. See the [verification record](app/docs/VERIFICATION.md).
+
 ## v0.32.0 — Choose a workspace while signed in
 
 [PR #73](https://github.com/lupu-spec/Landwolf/pull/73) lets a returning
@@ -1154,8 +1171,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.32.0 | `98f3bce48ba340e4c77491f48291a053d0d49a31` | 2027-01-01 20:15:33 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.32.0 | `5ae9a445e6aca16acffdf0257272f47271c57f61` | 2027-01-01 20:10:36 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.32.1 | `d6454d4d4c7b03a56d0bf131d77a8e7c89447f91` | 2027-01-01 21:11:46 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.32.1 | `676c862aaa9fd1d7acd15a3c6167906207161a85` | 2027-01-01 21:08:50 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
