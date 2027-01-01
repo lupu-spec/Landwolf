@@ -35,7 +35,8 @@ def test_public_document(client: TestClient, path: str) -> None:
     for image in html.select("img"):
         assert image.has_attr("alt") and image.has_attr("width") and image.has_attr("height")
     for link in html.select('a[href^="/"]'):
-        assert client.get(link["href"]).status_code == 200, link["href"]
+        # Match the hosted link check. A redirect can mask a private or broken destination.
+        assert client.get(link["href"], follow_redirects=False).status_code == 200, link["href"]
 
 
 def test_home_footer_links_to_private_audit_desk(client: TestClient) -> None:

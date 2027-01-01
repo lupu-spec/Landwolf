@@ -3,7 +3,7 @@
 import os
 import re
 
-VERSION = "0.32.0"
+VERSION = "0.32.1"
 
 
 def release(environment: str) -> dict[str, str | None]:
