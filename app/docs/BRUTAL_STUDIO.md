@@ -14,6 +14,13 @@ are required.
 
 ## Local CAD
 
+Choose **CAD** in the chat toolbar and describe a part, or start with
+`/cad`. Try “Make a 12 × 4 × 2 inch block of wood that says DAN on the side”
+then “Make it 14 inches long.” Rotate the 3D reply and save STL or SCAD files
+in the conversation. **Show 3D** selects an earlier design for changes.
+Choose **Chat** to return to regular messages. Local CAD turns are excluded
+from hosted model history. See [examples and browser limits](LOCAL_CAD.md).
+
 Choose [Local CAD](LOCAL_CAD.md) in the sidebar to design parts inside Studio
 without an API key. Enter `12 x 4 x 2 in block saying DAN` in **Quick part**
 and choose **Create**. **Back to chat** keeps your model and chat draft in

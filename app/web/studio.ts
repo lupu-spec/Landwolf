@@ -17,6 +17,8 @@ import {
 import { browserData } from "./studio-drive";
 import { browserPane } from "./studio-browser";
 import { readText } from "./studio-reader";
+import { cadIntent, localDesign, type Design } from "./cad-description";
+import { cadCard, renderCad, clearCad } from "./studio-cad";
 import { terrain } from "./studio-terrain";
 import {
   actions,
@@ -42,11 +44,14 @@ import {
 
 type Catalog = {
   models: Model[];
+  reference?: boolean;
   source: "offline" | "server" | "tab";
   warning: string;
 };
 type WebSearch = { scope: string; query: string };
 type Message = Line & {
+  local?: boolean;
+  design?: Design;
   draft?: string;
   originals?: File[];
   sources?: Source[];
@@ -58,6 +63,8 @@ type Message = Line & {
   links?: string[];
 };
 type Conversation = {
+  cad?: boolean;
+  cadBase?: Design;
   lines: Message[];
   model: Model;
   draft: string;
@@ -85,6 +92,7 @@ const select = (m: Model) => preferences.get(m.id) || defaults(m);
 const hideRail = () => document.body.classList.remove("open");
 function clear() {
   task?.abort();
+  clearCad();
   csrf = "";
   key = "";
   preferences.clear();
@@ -132,6 +140,9 @@ async function api(
       headers: {
         "Content-Type": "application/json",
         "X-LandWolf-Client": "web",
+        ...(route === "models" && !current
+          ? { "X-LandWolf-Catalog": "reference" }
+          : {}),
         "X-CSRF-Token": csrf,
         ...(credential ? { "X-XField-Key": credential } : {}),
       },
@@ -150,7 +161,7 @@ async function api(
   return response;
 }
 function searchDisplay() {
-  const chat = current.model.kind === "chat";
+  const chat = !current.cad && current.model.kind === "chat";
   web.hidden = !chat;
   const enabled = !!current.search && chat;
   web.setAttribute("aria-pressed", String(enabled));
@@ -189,36 +200,52 @@ query.onkeydown = (event) => {
     if (!task) void submit();
   }
 };
-function modelChange(m: Model) {
+function modelChange(m: Model, local = false) {
+  current.cad = local;
+  byId("cad-local").hidden = !local;
+  byId("attach").hidden = local;
+  document.querySelector<HTMLElement>(".toolbar .separator")!.hidden = local;
+  byId("controls").hidden = local;
   current.model = m;
   searchDisplay();
-  byId("model-name").textContent = m.name;
-  byId("picker").ariaLabel = m.name + " · Choose model";
-  byId("model-logo").dataset.initial = m.name[0] || "B";
-  byId("model-logo").classList.toggle("kimi", m.name.startsWith("Kimi"));
-  byId("context").textContent = m.context
-    ? m.context + " context"
-    : m.kind === "chat"
-      ? "Chat"
-      : m.kind === "image"
-        ? "Image"
-        : "Video";
+  byId("model-name").textContent = local ? "Local CAD" : m.name;
+  byId("picker").ariaLabel = local
+    ? "Local CAD · Choose model"
+    : m.name + " · Choose model";
+  byId("model-logo").dataset.initial = local ? "3D" : m.name[0] || "B";
+  byId("model-logo").classList.toggle(
+    "kimi",
+    !local && m.name.startsWith("Kimi"),
+  );
+  byId("context").textContent = local
+    ? "On device"
+    : m.context
+      ? m.context + " context"
+      : m.kind === "chat"
+        ? "Chat"
+        : m.kind === "image"
+          ? "Image"
+          : "Video";
   document
     .querySelectorAll<HTMLButtonElement>("[data-mode]")
     .forEach((b) =>
-      b.setAttribute("aria-pressed", String(m.kind === b.dataset.mode)),
+      b.setAttribute(
+        "aria-pressed",
+        String((local ? "cad" : m.kind) === b.dataset.mode),
+      ),
     );
   const ref = m.images
     ? (m.required ? " · Attach " : " · Optional ") +
       (m.images > 1 ? "1–" + m.images + " images" : "first frame")
     : "";
-  prompt.placeholder =
-    m.kind === "chat"
+  prompt.placeholder = local
+    ? "Describe a part, dimensions and details…"
+    : m.kind === "chat"
       ? "Message " + m.name + "…"
       : (m.kind === "image" ? "Describe your image" : "Describe the scene") +
         ref +
         "…";
-  prompt.maxLength = m.kind === "chat" ? textLimit : 4000;
+  prompt.maxLength = local ? 1800 : m.kind === "chat" ? textLimit : 4000;
   const starters = byId("starters");
   starters.replaceChildren();
   function starter(symbol: string, name: string, action: () => void) {
@@ -230,7 +257,19 @@ function modelChange(m: Model) {
     prompt.value += value;
     prompt.focus();
   }
-  if (m.kind === "chat") {
+  if (local) {
+    starter("cad", "Engraved block", () =>
+      fill("Make a 12 × 4 × 2 inch wooden block that says DAN on the side."),
+    );
+    starter("cad", "Mounting plate", () =>
+      fill(
+        "Create a 100 × 60 × 5 mm plate with four 6 mm holes and 4 mm rounded corners.",
+      ),
+    );
+    starter("cad", "Hollow tube", () =>
+      fill("Create a tube 40 mm in diameter and 80 mm long with 3 mm walls."),
+    );
+  } else if (m.kind === "chat") {
     starter("code", "Write code", () =>
       fill(
         "Help me implement the following feature. Include tests and explain how to verify it.\n\n",
@@ -256,6 +295,12 @@ function modelChange(m: Model) {
   }
 }
 function showLibrary(tab: Kind = current.model.kind) {
+  if (catalog.reference && !current.cad) {
+    void loadModels(key).then(() => {
+      if (!catalog.reference) showLibrary(tab);
+    });
+    return;
+  }
   openDialog("Model library");
   const q = el("input");
   q.type = "search";
@@ -348,6 +393,7 @@ async function loadModels(next: string) {
         catalog.models.find(
           (m) => m.id === current.model.id || m.name === current.model.name,
         ) || preferred(),
+        current.cad,
       );
     dialog.close();
     content.replaceChildren();
@@ -365,7 +411,7 @@ function connect() {
     el(
       "p",
       "",
-      "Only the L91 CRM owner can use this workspace. Sending a prompt shares its chat context and attachments with XField and can use prepaid credits.",
+      "Only the L91 CRM owner can use this workspace. Chat, image and video requests share context and attachments with XField and can use prepaid credits. CAD requests stay on this device.",
     ),
   );
   if (catalog?.source === "server") {
@@ -467,6 +513,7 @@ function activate(next: Conversation) {
   dialog.close();
   modelChange(
     catalog.models.find((m) => m.id === current.model.id) || preferred(),
+    current.cad,
   );
   history();
   attachments();
@@ -490,10 +537,12 @@ function search() {
   input.focus();
 }
 function transcript() {
-  return current.lines.map((line) => ({
-    ...line,
-    content: line.content + references(line.sources),
-  }));
+  return current.lines
+    .filter((line) => !line.local)
+    .map((line) => ({
+      ...line,
+      content: line.content + references(line.sources),
+    }));
 }
 function handoff(mode = "Export") {
   openDialog("Handoff");
@@ -554,7 +603,12 @@ function handoff(mode = "Export") {
   const ask = el("input");
   ask.placeholder = "Optional next step for the recipient";
   function update() {
-    text.value = brief(transcript(), prompt.value, target.value, ask.value);
+    text.value = brief(
+      transcript(),
+      current.cad ? "" : prompt.value,
+      target.value,
+      ask.value,
+    );
   }
   update();
   ask.oninput = update;
@@ -566,7 +620,7 @@ function handoff(mode = "Export") {
     el(
       "small",
       "",
-      "Copy or attach the brief in your other chat. Document text and search citations are included. Media, generated result links, key settings and system instructions are excluded. Review before sharing.",
+      "Copy or attach the brief in your other chat. Document text and search citations are included. Local CAD turns, media, generated result links, key settings and system instructions are excluded. Review before sharing.",
     ),
     actions(
       button("Copy brief", () => copy(text.value), "primary"),
@@ -574,7 +628,10 @@ function handoff(mode = "Export") {
     ),
     actions(
       button("Save transcript .json", () =>
-        download("conversation.json", packet(transcript(), prompt.value)),
+        download(
+          "conversation.json",
+          packet(transcript(), current.cad ? "" : prompt.value),
+        ),
       ),
       link("Open " + target.value + " ↗", "https://chatgpt.com/codex"),
     ),
@@ -591,6 +648,10 @@ function handoff(mode = "Export") {
 }
 function attach(files: File[], replace?: File) {
   if (!current || task || !files.length) return false;
+  if (current.cad) {
+    info("CAD uses text only. Switch to Chat to attach files.");
+    return false;
+  }
   const next = current.files.filter((f) => f !== replace).concat(files);
   if (next.length > 10 || next.reduce((n, f) => n + f.size, 0) > 20000000) {
     info("Attach up to 10 files, 20 MB total.");
@@ -653,7 +714,7 @@ const filesTool = filesPane(
     ].filter((f) => !current.files.includes(f)),
     replies: current.lines
       .flatMap((line, i) =>
-        line.role === "assistant" && line.content
+        line.role === "assistant" && !line.local && line.content
           ? [
               new File(
                 [line.content + references(line.sources)],
@@ -760,6 +821,7 @@ function fork(index: number, retry: boolean) {
   if (!input || input.role !== "user") return;
   const next: Conversation = {
     lines: current.lines.slice(0, index),
+    cad: input.local,
     files: [...(input.originals || [])],
     draft: input.draft ?? input.content,
     model: current.model,
@@ -769,7 +831,7 @@ function fork(index: number, retry: boolean) {
   prompt.focus();
   if (retry) void submit();
 }
-function render() {
+function render(localUpdate = false) {
   filesTool.update();
   browserTool.update(
     current.lines
@@ -780,10 +842,18 @@ function render() {
   const active = Boolean(current.lines.length);
   main.classList.toggle("started", active);
   messages.hidden = !active;
-  messages.replaceChildren();
+  if (!localUpdate) messages.replaceChildren();
   for (const [index, line] of current.lines.entries()) {
+    // A local edit must not reload previous provider-hosted media.
+    const existing = messages.children[index];
+    if (localUpdate && existing && !line.local) continue;
     const item = el("article", line.role);
-    if (line.role === "assistant") {
+    if (line.role === "assistant" && line.local) {
+      item.append(el("b", "", "Local CAD · On device"));
+      if (line.design)
+        item.append(cadCard(line.design, () => void restoreCad(line)));
+      else item.append(el("div", "cad-progress", line.note || line.content));
+    } else if (line.role === "assistant") {
       item.append(el("b", "", line.model));
       const selected = current.model;
       const proposal =
@@ -881,13 +951,15 @@ function render() {
         el("br"),
         button("Edit in new chat", () => fork(index, false)),
         button("Reuse text", () => {
+          if (line.local) modelChange(current.model, true);
           prompt.value = line.content;
           resize();
           prompt.focus();
         }),
       );
     }
-    messages.append(item);
+    if (existing) existing.replaceWith(item);
+    else messages.append(item);
   }
   scroll();
 }
@@ -1019,11 +1091,104 @@ const tracking = [
   "Checking the web for fresh tracks…",
   "Checking one last lead. Probably a squirrel…",
 ];
+async function restoreCad(line: Message) {
+  if (task || !line.design) return;
+  const control = new AbortController();
+  busy(control);
+  info("Rebuilding on this device…");
+  try {
+    await renderCad(line.design, control.signal);
+    info("");
+    current.cadBase = line.design;
+    modelChange(current.model, true);
+    render(true);
+    messages.children[current.lines.indexOf(line)]?.scrollIntoView({
+      block: "nearest",
+    });
+  } catch (e) {
+    error(e);
+  } finally {
+    busy();
+  }
+}
+
+async function submitCad() {
+  const draft = prompt.value.trim();
+  if (current.files.length || current.search) {
+    info(
+      "Remove attachments and turn off Web search to generate a local CAD model.",
+    );
+    return;
+  }
+  modelChange(current.model, true);
+  if (!draft || draft.length > 1800) {
+    info("Describe a part in 1–1,800 characters.");
+    prompt.focus();
+    return;
+  }
+  if (
+    current.lines.length >= 100 ||
+    (!conversations.includes(current) && conversations.length >= 30)
+  ) {
+    info("This chat is full. Remove a chat or start a new one.");
+    return;
+  }
+  if (!conversations.includes(current)) conversations.unshift(current);
+  const previous =
+    current.cadBase ??
+    current.lines
+      .slice()
+      .reverse()
+      .find((l) => l.design)?.design;
+  const line: Message = {
+    role: "assistant",
+    content: "",
+    local: true,
+    note: "Building your model on this device…",
+  };
+  current.lines.push({ role: "user", local: true, content: draft }, line);
+  prompt.value = "";
+  resize();
+  info("");
+  history();
+  render(true);
+  const control = new AbortController();
+  busy(control);
+  try {
+    const design = await localDesign(draft, previous, control.signal);
+    await renderCad(design, control.signal);
+    current.cadBase = design;
+    line.design = design;
+    line.content = design.title;
+  } catch (e) {
+    line.content = control.signal.aborted
+      ? "Stopped. Your previous model is unchanged."
+      : e instanceof Error
+        ? e.message
+        : "Unable to make this part. Try a simpler description.";
+  } finally {
+    line.note = undefined;
+    if (document.body.contains(main)) {
+      busy();
+      render(true);
+      history();
+    }
+  }
+}
+
 async function submit() {
   if (task) {
     task.abort();
     return;
   }
+  // Local dispatch comes before connection checks, Web search, files and remote history.
+  if (
+    current &&
+    (current.cad ||
+      /^\s*\/cad\b/i.test(prompt.value) ||
+      (current.model.kind === "chat" && cadIntent(prompt.value)))
+  )
+    return submitCad();
   if (!current || catalog.source === "offline") {
     connect();
     return;
@@ -1072,7 +1237,7 @@ async function submit() {
       m.kind === "chat"
         ? [
             ...current.lines.filter(
-              (l) => l.content && !l.job && !l.mediaPrompt,
+              (l) => l.content && !l.local && !l.job && !l.mediaPrompt,
             ),
             input,
           ]
@@ -1208,7 +1373,24 @@ byId("modes")
   .forEach(
     (b) =>
       (b.onclick = () => {
+        if (b.dataset.mode === "cad") {
+          if (current.files.length) {
+            info("Remove attachments before switching to CAD.");
+            return;
+          }
+          current.search = undefined;
+          modelChange(current.model, true);
+          info("");
+          prompt.focus();
+          return;
+        }
         const kind = b.dataset.mode as Kind;
+        if (current.cad && kind === current.model.kind) {
+          modelChange(current.model);
+          info("");
+          prompt.focus();
+          return;
+        }
         if (kind === current.model.kind) return showLibrary(kind);
         const match = catalog.models.find((m) => m.kind === kind);
         if (match) {

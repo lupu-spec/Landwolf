@@ -7,7 +7,9 @@ the owner approve individual actions on a connected tab.
 
 ## Local CAD
 
-The Studio owner can open **Local CAD** from the sidebar or at `/studio/cad`.
+The Studio owner can choose **CAD** in chat to describe a model, view it
+inline and edit it in follow-up messages. The full **Local CAD** editor is
+also available from the sidebar or at `/studio/cad`.
 Edit OpenSCAD, create dimensioned parts, and export STL or DXF in the browser.
 The CAD tools use the bundled CADAM engine and require no model API key.
 See [Local CAD](docs/LOCAL_CAD.md) for examples and limits.
