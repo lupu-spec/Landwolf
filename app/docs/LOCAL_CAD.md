@@ -1,9 +1,11 @@
 # LandWolf Local CAD
 
-Sign in as the Studio owner, then choose **AI Studio → Local CAD**. The tool
-opens in a separate tab at `/studio/cad`. The original Studio tab stays open.
-You can also open the route directly while signed in, without opening a chat or
-connecting an API key.
+Sign in as the Studio owner, then choose **Local CAD** from the sidebar in
+[AI Studio](https://landwolf.ai/studio). On a phone, open the sidebar first.
+Use **Back to chat** to return to your draft. Choose **Local CAD** again to
+resume the same model. The editor stays in this Studio tab until you reload,
+sign out or leave. Save your SCAD file before leaving. The standalone route
+`/studio/cad` also works while signed in. No API key is required for CAD.
 
 ## Make a part
 

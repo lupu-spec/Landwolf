@@ -6,6 +6,8 @@ import bracket from "../vendor/cadam/benchmarks/04-honeycomb-bracket.scad";
 import vase from "../vendor/cadam/benchmarks/01-twisted-hex-vase.scad";
 import bolt from "../vendor/cadam/benchmarks/03-hex-bolt-and-nut.scad";
 
+if (window.self !== window.top) document.body.classList.add("embedded");
+
 const models = new Map([
   ["block", quickPart(example)],
   ["bracket", bracket],
@@ -42,7 +44,8 @@ function status(message: string, error = false) {
   output.classList.toggle("error", error);
 }
 function offer(blob: Blob, suffix: string) {
-  const a = document.createElement("a");
+  // WebKit needs a top-level download when the editor is embedded in Studio.
+  const a = window.parent.document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename + "." + suffix;
   a.click();

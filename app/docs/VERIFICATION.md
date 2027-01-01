@@ -1,5 +1,23 @@
 # LandWolf verification
 
+## v0.30.0 — Local CAD inside Studio
+
+[PR #71](https://github.com/lupu-spec/Landwolf/pull/71) now opens CAD in
+the owner Studio tab. Returning to chat keeps the model and the chat draft
+in memory. The separate CAD URL remains available. The Studio document
+cannot be framed. Only same-origin pages can frame the CAD editor, and
+the engine still blocks outgoing connections. No database, account or
+billing changes. The v0.29.1 image is schema compatible.
+
+The original three PR checks passed on `bb473e7`. The release version and
+in-Studio change require their own full checks. The first local Ruff check
+reported one long policy line (exit 1), fixed by wrapping the string.
+The sandbox stalled during API tests (exit 143). The focused version and
+Studio tests passed with loopback available. The initial embedded editor
+test timed out on a WebKit STL download (exit 1). The same-origin Studio
+document now creates the download link. The WebKit rerun passed with
+offline downloads. See [Local CAD](LOCAL_CAD.md) for usage.
+
 ## Local CAD — [PR #71](https://github.com/lupu-spec/Landwolf/pull/71)
 
 The application change is `5fe69c6` after source import `e396233`. See

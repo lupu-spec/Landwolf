@@ -61,6 +61,14 @@ main {
   grid-template-columns: minmax(330px, 400px) 1fr;
   height: calc(100dvh - 64px);
 }
+.embedded header {
+  display: none;
+}
+@media (min-width: 781px) {
+  .embedded main {
+    height: 100dvh;
+  }
+}
 .preview {
   position: relative;
   grid-area: 1/2;

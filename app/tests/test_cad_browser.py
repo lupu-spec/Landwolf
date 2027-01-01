@@ -21,42 +21,58 @@ def test_local_cad(browser_server, kind, width, tmp_path):
         studio.get_by_label("Password", exact=True).fill("Test-only passphrase 847!")
         studio.locator("#auth-submit").click()
         expect(studio.locator("#context")).to_have_text("1M context")
-        if width < 800:
-            studio.locator("#expand").click()
+
+        def open_cad():
+            if width < 800:
+                studio.locator("#expand").click()
+            studio.get_by_role("button", name="Local CAD").click()
+            expect(studio.get_by_role("dialog", name="Local CAD")).to_be_visible()
+            expect(studio).to_have_url(origin + "/studio")
+            assert studio.context.pages == [studio]
+
+        studio.locator("#prompt").fill("Keep the draft")
+        assert not studio.locator("#cad-workspace iframe").count()
         requests = []
         studio.context.on("request", lambda req: requests.append(req.url))
-        with studio.expect_popup() as opened:
-            studio.get_by_role("link", name="Local CAD").click()
-        page = opened.value
         errors = []
-        page.on("pageerror", lambda exc: errors.append(str(exc)))
-        expect(page).to_have_url(origin + "/studio/cad")
+        studio.on("pageerror", lambda exc: errors.append(str(exc)))
+        open_cad()
+        page = studio.frame_locator("#cad-workspace iframe")
+        expect(studio.locator("#cad-workspace iframe")).to_have_attribute("src", "/studio/cad")
         export = page.locator("#export")
         expect(export).to_be_enabled(timeout=30000)
         assert all(url.startswith(origin + "/") and "/api/" not in url for url in requests)
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.locator("html").evaluate("e => e.scrollWidth <= innerWidth")
+        expect(studio.get_by_role("button", name="Back to chat")).to_be_visible()
         if kind == "chromium":
             expect(page.locator("#size")).to_have_text("304.8 × 50.8 × 101.6 mm")
         path = Path("test-results")
         path.mkdir(exist_ok=True)
-        page.screenshot(path=str(path / f"local-cad-{kind}.png"), full_page=True)
+        studio.screenshot(path=str(path / f"local-cad-{kind}.png"), full_page=True)
         requests.clear()
         studio.context.set_offline(True)
+        page.get_by_label("Quick part").fill("12 x 4 x 2 in block saying DAN")
+        page.get_by_role("button", name="Create", exact=True).click()
+        expect(page.get_by_label("Label", exact=True)).to_have_value("DAN", timeout=15000)
         page.get_by_label("Length", exact=True).fill("250")
+        studio.get_by_role("button", name="Back to chat").click()
+        expect(studio.locator("#prompt")).to_have_value("Keep the draft")
+        open_cad()
+        expect(page.get_by_label("Length", exact=True)).to_have_value("250")
         expect(export).to_be_disabled()
         page.locator("#render").click()
         expect(export).to_be_enabled(timeout=15000)
-        with page.expect_download() as part:
+        with studio.expect_download() as part:
             export.click()
         assert b"facet normal" in Path(part.value.path()).read_bytes()
-        with page.expect_download() as script:
+        with studio.expect_download() as script:
             page.locator("#save").click()
         assert "length = 250;" in Path(script.value.path()).read_text()
         page.locator("#example").select_option("plate")
         expect(export).to_have_text("Export DXF", timeout=15000)
         expect(page.locator("#drawing")).to_be_visible()
-        page.wait_for_function("document.querySelector('#drawing').naturalWidth > 0", timeout=4000)
-        with page.expect_download() as drawing:
+        page.locator("#drawing").evaluate("img => img.decode()")
+        with studio.expect_download() as drawing:
             export.click()
         assert b"ENTITIES" in Path(drawing.value.path()).read_bytes()
         page.locator("#code").fill("bad syntax !")
@@ -76,5 +92,11 @@ def test_local_cad(browser_server, kind, width, tmp_path):
         expect(export).to_have_text("Export STL")
         expect(export).to_be_enabled()
         assert not requests
+        studio.context.set_offline(False)
+        if kind == "webkit":
+            studio.context.unroute("**/*")
+        studio.goto(origin + "/studio/cad")
+        expect(studio.get_by_role("link", name="Back to AI Studio")).to_be_visible()
+        expect(studio.locator("#export")).to_be_enabled(timeout=30000)
         assert not errors
         browser.close()

@@ -154,7 +154,6 @@ nav {
   padding-bottom: 20px;
 }
 nav button,
-nav a,
 #connect {
   justify-content: start;
   color: #d3d9e4;
@@ -651,6 +650,47 @@ dialog {
   background: var(--panel);
   color: inherit;
   box-shadow: 0 20px 110px #0009;
+}
+#cad-workspace {
+  width: min(1600px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #0b1018;
+}
+#cad-workspace[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#cad-workspace iframe {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+}
+.cad-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px clamp(8px, 1.5vw, 24px);
+  border-bottom: 1px solid var(--stroke);
+}
+.cad-top h2 {
+  font-size: 16px;
+  font-weight: 550;
+}
+.cad-top button {
+  color: var(--blue);
+  min-height: 44px;
+  padding: 6px;
+}
+.cad-top span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #86dac0;
 }
 dialog::backdrop {
   background: #03060dbc;

@@ -437,6 +437,10 @@ def test_cad_protected(client, path, upstream):
     assert ("wasm-unsafe-eval" in response.headers["content-security-policy"]) == path.endswith(
         ".js"
     )
+    page = path == "/studio/cad"
+    assert response.headers["x-frame-options"] == ("SAMEORIGIN" if page else "DENY")
+    ancestors = "'self'" if page else "'none'"
+    assert f"frame-ancestors {ancestors}" in response.headers["content-security-policy"]
     assert not upstream
 
 
