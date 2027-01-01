@@ -245,9 +245,17 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
     Key = Annotated[str, Depends(authorize)]
 
     @app.post(PREFIX + "/models")
-    async def models(secret: Key) -> dict[str, Any]:
+    async def models(request: Request, secret: Key) -> dict[str, Any]:
         if not secret:
             return {"source": "offline", "models": REFERENCE, "warning": ""}
+        # Opening Studio for local CAD must not contact a provider, even with a server key.
+        if request.headers.get("x-landwolf-catalog") == "reference":
+            return {
+                "source": "server" if settings.xfield_api_key else "tab",
+                "models": REFERENCE,
+                "warning": "",
+                "reference": True,
+            }
         return {
             "source": "server" if settings.xfield_api_key else "tab",
             "models": await catalog.load(secret, refresh=True),

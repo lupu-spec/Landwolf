@@ -202,7 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
                 "img-src 'self' data: https: blob:; media-src https: blob:; "
-                "frame-src https: 'self'; "
+                "frame-src https: 'self'; worker-src 'self'; "
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
         elif request.url.path in {"/studio/cad", "/studio/cad/engine.js"}:

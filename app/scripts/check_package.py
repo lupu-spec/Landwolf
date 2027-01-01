@@ -72,6 +72,8 @@ with open_tar(sdists[-1], "r:gz") as archive:
     required_sources = {
         "web/property-context.ts",
         "web/cad.ts",
+        "web/cad-description.ts",
+        "web/studio-cad.ts",
         "web/cad-engine.ts",
         "vendor/cadam/src/vendor/openscad-wasm/openscad.wasm",
         "vendor/cadam/LICENSE",
