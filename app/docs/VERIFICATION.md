@@ -10,7 +10,7 @@ the engine still blocks outgoing connections. No database, account or
 billing changes. The v0.29.1 image is schema compatible.
 
 The original three PR checks passed on `bb473e7`. The release version and
-in-Studio change require their own full checks. The first local Ruff check
+in-Studio change passed a new full run. The first local Ruff check
 reported one long policy line (exit 1), fixed by wrapping the string.
 The sandbox stalled during API tests (exit 143). The focused version and
 Studio tests passed with loopback available. The initial embedded editor
@@ -18,12 +18,77 @@ test timed out on a WebKit STL download (exit 1). The same-origin Studio
 document now creates the download link. The WebKit rerun passed with
 offline downloads. See [Local CAD](LOCAL_CAD.md) for usage.
 
-## Local CAD — [PR #71](https://github.com/lupu-spec/Landwolf/pull/71)
+### Deployment and checks
+
+- Staging `e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` went live at 2027-01-01 01:59:50 UTC in Render deployment `dep-dcrggkt9el5s73947070`.
+- Production `28194774864ee9d7dde74e1094e13ae96193faeb` went live at 2027-01-01 02:02:24 UTC in Render deployment `dep-dcrghiss728c73cidk90`.
+
+Both runtime commits share tree `4d9659bcd43f651c2c181d4e5f20a6c009c9556e`
+with PR head `0cdc8a7953614048232b043f4616dc68007c291a`. The CADAM subtree is
+unchanged from the initial import. Local and hosted tests exercised the Studio
+sidebar, the DAN engraving, model and chat restoration, local downloads and
+owner checks using fixtures. The server and browser changes are in
+`landwolf/main.py`, `landwolf/studio.py`, `web/studio.*` and `web/cad*`.
+The runtime version, Python and npm project metadata and lockfiles moved to
+0.30.0 together. No database migration was added.
+
+The application checks on [the final candidate](https://github.com/lupu-spec/Landwolf/actions/runs/53067644803)
+passed, including the full browser suite and independent visual checks.
+[Factory](https://github.com/lupu-spec/Landwolf/actions/runs/53067644900)
+and [legacy](https://github.com/lupu-spec/Landwolf/actions/runs/53067644826)
+passed on that same revision. The table lists results for the release revision,
+with exit 0 for each passed command. Paths are relative to `app/` unless noted.
+
+| Command | Result |
+| --- | --- |
+| `uv lock --check`, `uv sync --frozen --dev`, `npm ci` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint` | Passed |
+| `.venv/bin/mypy landwolf`, `npm run typecheck` | Passed |
+| `npm run test:unit` | Passed, 33 tests |
+| `.venv/bin/pytest -q -m 'not browser' tests/test_version.py tests/test_studio.py` | Passed, 32 tests |
+| `.venv/bin/pytest -q -m 'not browser'` | Passed locally and in CI, 810 tests each |
+| `.venv/bin/python scripts/check_postgres.py`, `.venv/bin/python scripts/check_restore.py` | Passed in CI with PostgreSQL 18 and matching row digests across 49 tables |
+| `npm run build` | Passed, also after fresh install |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py -k webkit` | Passed after download fix |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py` | Passed on desktop Chromium and phone-width WebKit |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py tests/test_landing_browser.py` | Passed, 6 tests after clean install |
+| `.venv/bin/pytest -q -m browser tests/test_studio_browser.py tests/test_studio_drive_browser.py` | Passed, 8 tests |
+| `.venv/bin/pytest -q -m browser` | Passed in CI, 186 tests. See application run for individual early journeys and header comparison |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Passed |
+| `docker build -f /workspace/scratch/landwolf.Dockerfile --secret id=proxy_ca,src="$CODEX_PROXY_CERT" -t landwolf-local-cad:0.30.0 .` | Passed locally with a temporary CA mount for npm and pip. Render used the committed Dockerfile |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | Passed |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated sources ready |
+| `PYTHONPATH=. pytest -q` from `archive/legacy/` | Passed in CI, 53 tests |
+| `git diff --check`, `git status --short`, `git diff --check origin/main HEAD -- . ':!app/vendor/cadam'` before merge, from root | Passed. The imported upstream whitespace described below is unchanged |
+| `git diff --exit-code --stat origin/main origin/staging`, `git diff --exit-code --stat HEAD origin/main` at candidate checkout after merge | Passed, identical Git trees |
+| `.venv/bin/python /workspace/scratch/check-cad-hosted.py staging e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` | Passed |
+| `.venv/bin/python /workspace/scratch/check-cad-hosted.py production 28194774864ee9d7dde74e1094e13ae96193faeb` | Passed |
+
+Before rollout the same external, read-only script passed with `--baseline`
+for staging `d5456c7249ba42c7be0e978d0836cac797b88ee5` and production
+`0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`. Render showed both databases
+available and recent archived backup markers and successful WAL uploads.
+The restore rehearsal used a disposable CI database. No live restore was made.
+
+On each live site the script checked version, commit, environment, database
+health, expected payment mode, redirects, signed-out CAD and worker protection,
+response policies and the bytes of Studio JS/CSS, CAD JS/CSS and notices.
+It verified the Studio sign-in choice and switching workspaces at 390 and 1440
+pixels in Chromium, and the production www redirect. The sampled Render app
+logs from rollout through 02:02:43 UTC had no warnings or errors. No live
+owner credentials, paid model calls or purchase were used.
+
+The version-file push workflows start before the ledger identifies the new
+runtime. Those runs read the prior release rows. The documentation-only
+ledger updates trigger separate live checks against the observed commits.
+They do not trigger Render deployments.
+
+## Initial Local CAD integration — [PR #71](https://github.com/lupu-spec/Landwolf/pull/71)
 
 The application change is `5fe69c6` after source import `e396233`. See
-[Local CAD](LOCAL_CAD.md) for scope, limits and how to run it. No staging
-or production deployment was requested. This entry does not assign a runtime
-release version.
+[Local CAD](LOCAL_CAD.md) for scope, limits and how to run it. This records the original pre-release checks before the owner requested
+the in-Studio release and deployment documented above.
 
 ### Source and behavior
 

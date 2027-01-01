@@ -1,5 +1,29 @@
 # LandWolf release log
 
+## v0.30.0 — Local CAD in AI Studio
+
+[PR #71](https://github.com/lupu-spec/Landwolf/pull/71) adds **Local CAD** to
+the owner sidebar in [AI Studio](https://landwolf.ai/studio). The editor
+renders models and exports SCAD, STL and DXF in the browser. **Back to chat**
+keeps the model and chat draft in the same tab. No external CAD or AI provider
+is needed. Authentication, billing and schema 18 are unchanged.
+
+- Staging `e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` went live at 2027-01-01 01:59:50 UTC in Render deployment `dep-dcrggkt9el5s73947070`.
+- Production `28194774864ee9d7dde74e1094e13ae96193faeb` went live at 2027-01-01 02:02:24 UTC in Render deployment `dep-dcrghiss728c73cidk90`.
+
+The [checked candidate](https://github.com/lupu-spec/Landwolf/actions/runs/53067644803)
+and both live deployments share Git tree `4d9659bcd43f651c2c181d4e5f20a6c009c9556e`.
+Both sites passed exact version, HTTPS health, private route protection,
+asset comparison and signed-out Studio checks. See [instructions](app/docs/LOCAL_CAD.md)
+and the [verification record](app/docs/VERIFICATION.md).
+
+### Earlier service update observed before promotion
+
+Render also recorded a v0.29.1 production service update at 2026-12-31 22:53:26 UTC,
+deployment `dep-dcrdpfu8bjmc739cvpn0`, commit `0e1a4dc65c7e5a3a2cc50a12fd0e4159b68d95ae`.
+The HTTPS version and health checks confirmed that runtime before this rollout.
+The original v0.29.1 release entry follows unchanged.
+
 ## v0.29.1 — AI Studio panes and browser control
 
 [PR #63](https://github.com/lupu-spec/Landwolf/pull/63) lets the L91 owner
@@ -1093,8 +1117,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.29.1 | `e14d664a6dcaa3edae326a11ccc1c3ce6eab9aae` | 2026-12-31 06:22:04 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.29.1 | `d5456c7249ba42c7be0e978d0836cac797b88ee5` | 2026-12-31 06:20:15 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.30.0 | `28194774864ee9d7dde74e1094e13ae96193faeb` | 2027-01-01 02:02:24 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.30.0 | `e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` | 2027-01-01 01:59:50 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 
