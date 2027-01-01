@@ -12,6 +12,13 @@ API request. A customer, subscriber or project connector cannot use it. A servic
 with no configured owner denies access. No grants, signup flow or data migration
 are required.
 
+## Local CAD
+
+Choose [Local CAD](LOCAL_CAD.md) in the sidebar to design parts inside Studio
+without an API key. Enter `12 x 4 x 2 in block saying DAN` in **Quick part**
+and choose **Create**. **Back to chat** keeps your model and chat draft in
+the tab. Save the SCAD file before leaving Studio or reloading.
+
 ## Connect and work
 
 1. In [XField](https://xfield.cloud.brutal.ai/sign-in), confirm the content policy

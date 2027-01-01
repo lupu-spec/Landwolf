@@ -3,6 +3,7 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-fund
 COPY web ./web
+COPY vendor ./vendor
 COPY scripts/build.mjs ./scripts/build.mjs
 RUN npm run build
 
