@@ -1,5 +1,24 @@
 # LandWolf release log
 
+## v0.32.0 — Choose a workspace while signed in
+
+[PR #73](https://github.com/lupu-spec/Landwolf/pull/73) lets a returning
+Studio owner choose **Property Search** or **AI Studio** at
+[landwolf.ai](https://landwolf.ai/). **Switch Workspace** opens the chooser
+from the Property Search heading and the Studio sidebar. Studio offers a new
+tab when local work is present. The existing session stays active. Guest
+sign-in and accounts with only Property Search access keep their usual flow.
+
+- Staging `5ae9a445e6aca16acffdf0257272f47271c57f61` went live at 2027-01-01 20:10:36 UTC in Render deployment `dep-dcs0fu0473hc73fl05k0`.
+- Production `98f3bce48ba340e4c77491f48291a053d0d49a31` went live at 2027-01-01 20:15:33 UTC in Render deployment `dep-dcs0i87lk1mc73bg7ru0`.
+
+The [tested candidate](https://github.com/lupu-spec/Landwolf/actions/runs/53186698044)
+and both live deployments share Git tree `82e6b275502dec39daa9ceb51f47bf6d0527e3ed`.
+The deployed landing page and five assets matched the release build.
+Session rules, billing, dependencies and schema 18 are unchanged.
+See the [Studio guide](app/docs/BRUTAL_STUDIO.md) and
+[verification record](app/docs/VERIFICATION.md).
+
 ## v0.31.0 — Describe a part in Studio chat
 
 [PR #72](https://github.com/lupu-spec/Landwolf/pull/72) adds **CAD** to
@@ -1135,8 +1154,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.31.0 | `e603613a142eeeead9b0cfe7cbb74eee2da73813` | 2027-01-01 04:24:28 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.31.0 | `b7b568901e76944252e3aa197c9496852c7e082b` | 2027-01-01 04:22:28 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.32.0 | `98f3bce48ba340e4c77491f48291a053d0d49a31` | 2027-01-01 20:15:33 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.32.0 | `5ae9a445e6aca16acffdf0257272f47271c57f61` | 2027-01-01 20:10:36 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 

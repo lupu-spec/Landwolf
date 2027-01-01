@@ -1,5 +1,115 @@
 # LandWolf verification
 
+## v0.32.0 — Keep the session and choose a workspace
+
+[PR #73](https://github.com/lupu-spec/Landwolf/pull/73) changes the signed-in
+owner experience at [LandWolf](https://landwolf.ai/). The chooser uses the
+existing session response and two fixed destinations, `/?open=property` and
+`/studio`. It does not load listings or ask for a password. Refreshing either
+workspace keeps its destination. Guests and property-only accounts keep the
+existing flow. The server still checks Studio access on every protected route.
+See the [Studio guide](BRUTAL_STUDIO.md) for how to keep local work open.
+
+The change covers `web/app.ts`, `web/landing.ts`, `web/index.html`,
+`web/assets/landing.css`, `web/assets/property.css`, `web/studio.*`,
+browser and accessibility tests, usage documentation and the five version
+files. No schema, account, entitlement, session duration, dependency or payment
+changes. The previous image remains compatible with schema 18.
+
+### Deployment and checks
+
+- Staging `5ae9a445e6aca16acffdf0257272f47271c57f61` went live at 2027-01-01 20:10:36 UTC in Render deployment `dep-dcs0fu0473hc73fl05k0`.
+- Production `98f3bce48ba340e4c77491f48291a053d0d49a31` went live at 2027-01-01 20:15:33 UTC in Render deployment `dep-dcs0i87lk1mc73bg7ru0`.
+
+Both runtime commits match the tested tree `82e6b275502dec39daa9ceb51f47bf6d0527e3ed`
+at PR head `284817f286856df31f13a3b83f9d3b9da57d9d1b`. Render showed both databases
+available with recent backup markers and successful WAL archival. The restore
+rehearsal ran against the disposable CI database only.
+
+Local commands ran in `app/` unless noted. Each Passed command exited 0.
+The [application workflow](https://github.com/lupu-spec/Landwolf/actions/runs/53186698044)
+records the complete commands and browser artifacts, including focused journeys.
+The [factory](https://github.com/lupu-spec/Landwolf/actions/runs/53186698012)
+and [legacy](https://github.com/lupu-spec/Landwolf/actions/runs/53186698026)
+workflows ran against the same revision.
+
+| Command | Result |
+| --- | --- |
+| `uv sync --frozen --dev`, `npm ci`, `uv lock --check` | Passed with registry access |
+| `node_modules/.bin/prettier --write web/{index.html,app.ts,landing.ts,studio.html,studio.ts,studio.css,assets/landing.css,assets/property.css}`, `.venv/bin/ruff format tests/test_landing_browser.py tests/test_accessibility_browser.py` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint`, `.venv/bin/mypy landwolf`, `npm run typecheck` | Passed |
+| `npm run test:unit`, `.venv/bin/pytest -q -m 'not browser'` | Passed, 42 frontend and 811 backend |
+| `.venv/bin/python scripts/check_postgres.py`, `.venv/bin/python scripts/check_restore.py` | Passed on disposable PostgreSQL 18 in CI, matching data across 49 tables |
+| `npm run build` | Passed |
+| `.venv/bin/pytest -q -m browser tests/test_landing_browser.py -k owner_chooses`, `.venv/bin/pytest -q -m browser tests/test_landing_browser.py` | Passed after setup fix, 2 focused and 7 total |
+| `.venv/bin/pytest -q -m browser tests/test_accessibility_browser.py -k 'accessible_journeys and 390'` | Passed after link label fix, 4 journeys covering both engines and themes |
+| `.venv/bin/pytest -q -m browser tests/test_landing_browser.py tests/test_studio_browser.py tests/test_cad_browser.py tests/test_trust_browser.py` | Passed, 28 tests |
+| `.venv/bin/pytest -q -x -m browser tests/test_header_css_browser.py`, `.venv/bin/pytest -q -m browser` | Passed in CI, 2 header checks and 191 browser tests |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Passed |
+| `docker build -f /workspace/scratch/landwolf.Dockerfile --secret id=proxy_ca,src="$CODEX_PROXY_CERT" -t landwolf-workspace:0.32.0 .` | Passed locally with a temporary CA mount for dependency downloads. Render uses the committed Dockerfile |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | Passed |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated feeds ready |
+| `PYTHONPATH=. .venv/bin/pytest -q` from `archive/legacy/` | Passed, 53 tests |
+| `git diff --check`, `git diff --check origin/main HEAD` before merge, `git diff --cached --check`, `git status --short` from root | Passed |
+| `git diff --exit-code --stat origin/main origin/staging`, `git diff --exit-code --stat HEAD origin/main` at candidate checkout after merge | Passed, same Git tree |
+| `.venv/bin/python /workspace/scratch/check-chooser.py staging 5ae9a445e6aca16acffdf0257272f47271c57f61` | Passed against the release build |
+| `.venv/bin/python /workspace/scratch/check-chooser.py production 98f3bce48ba340e4c77491f48291a053d0d49a31` | Passed against the release build |
+
+The same script passed with `--baseline` for staging
+`b7b568901e76944252e3aa197c9496852c7e082b` and production
+`e603613a142eeeead9b0cfe7cbb74eee2da73813`. After promotion, HTTPS checks confirmed
+the environment, version, commit, health, billing mode, anonymous session,
+Studio and CAD access controls, worker policy and production www redirect.
+The public home HTML matched with the environment's trial flag applied.
+The five public JS and CSS files matched the Docker build byte for byte.
+Chromium at 390 and 1440 pixels verified the guest landing page, workspace
+selection and Studio sign-in route. The first Render application log samples
+showed no warnings or errors after deployment.
+
+### Regression coverage and limitations
+
+Desktop Chromium and phone-width WebKit tests used a disposable local owner.
+They checked a fresh sign-in, a return to the landing page without search
+requests, both switch controls, keyboard activation, refresh, draft preservation,
+opening another tab, leaving Studio, the CRM link, invalid destinations and
+sign-out. They confirmed an unchanged session and no login or logout calls
+during switching. Additional tests covered billing return, expired sessions,
+an unreachable session endpoint and non-owner access. The accessibility
+suite includes the signed-in chooser in light and dark mode.
+
+**Resolved failures.** The first landing test run exited 1 when the test filled
+a draft before Studio had initialized. It now waits for Studio readiness and
+verifies the draft before switching. The first phone accessibility run exited
+1 because link names omitted parts of their visible text. Both links now use
+their full text. The focused reruns and full CI suite passed. Package and Git
+network attempts initially failed in isolation (exits 2 and 128). Retries
+with registry and GitHub access succeeded.
+
+The first staging comparison exited 1 on a 45-byte difference in `app.js`.
+The Docker frontend stage omits the development `tsconfig.json`. Rebuilding
+the esbuild entry point with `tsconfigRaw: {}` reproduced the exact Docker
+file. `cmp` confirmed the staging download and Docker bundle match. All seven
+landing tests passed again with that bundle. Its SHA-256 is
+`500e5b336033b2bdd63d1a0d4b68ef23c795ee80bd2c8f0426082abb113bac93`.
+
+Some files in the local checkout had private permissions. Initial container
+checksums for copied HTML and CSS failed with exit 1. A clean Git export
+with the tracked permissions built successfully using the same Docker build
+command with context `/workspace/scratch/032-git` and tag
+`landwolf-workspace:0.32.0-git`. A local capacity error interrupted the first
+checksum run (exit 125). After clearing the temporary build cache,
+`docker run --rm --network=none --read-only --cap-drop=ALL landwolf-workspace:0.32.0-git sha256sum landwolf/static/index.html landwolf/static/studio.html landwolf/static/assets/{app.js,studio.js,studio.css,property.css,landing.css}`
+passed. Render used the repository Dockerfile. Release checks on the
+documentation commits use the updated runtime identities in the release
+table. The earlier version pushes still contained the previous table.
+
+**Not run.** No owner credentials were used on the hosted sites. Physical
+phones and manual screen-reader testing were not exercised. Local Playwright
+used installed browser libraries with host detection disabled. CI used its
+standard browser setup. The local and hosted fixture checks do not exercise
+live billing transactions.
+
 ## v0.31.0 — Local 3D models in Studio chat
 
 [PR #72](https://github.com/lupu-spec/Landwolf/pull/72) adds the **CAD**
