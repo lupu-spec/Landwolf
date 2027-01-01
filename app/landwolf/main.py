@@ -201,8 +201,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "img-src 'self' data: https: blob:; media-src https: blob:; frame-src https:; "
+                "img-src 'self' data: https: blob:; media-src https: blob:; "
+                "frame-src https: 'self'; "
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            )
+        elif request.url.path in {"/studio/cad", "/studio/cad/engine.js"}:
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            # Only the isolated CAD worker may compile WebAssembly. It has no network access.
+            if request.url.path == "/studio/cad":
+                response.headers["X-Frame-Options"] = "SAMEORIGIN"
+                policy = (
+                    "frame-ancestors 'self'; script-src 'self'; style-src 'self'; "
+                    "img-src 'self' data:; worker-src 'self'"
+                )
+            else:
+                policy = "frame-ancestors 'none'; script-src 'wasm-unsafe-eval'; worker-src 'none'"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; connect-src 'none'; base-uri 'none'; "
+                "form-action 'none'; " + policy
             )
         elif request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"

@@ -204,17 +204,21 @@ def register(app: FastAPI, settings: Settings, factory: sessionmaker[Session]) -
     catalog = Catalog()
 
     @app.get("/studio", include_in_schema=False)
+    @app.get("/studio/cad", include_in_schema=False)
+    @app.get("/studio/cad/engine.js", include_in_schema=False)
     def studio_page(request: Request) -> Response:
         with factory() as db:
             try:
                 admin.require_owner(request, db, settings, write=False)
             except HTTPException as exc:
-                if exc.status_code == 401:
+                if exc.status_code == 401 and request.url.path != "/studio/cad/engine.js":
                     return RedirectResponse("/?open=studio", status_code=303)
                 raise
-        return FileResponse(
-            Path(__file__).parent / "static" / "studio.html", media_type="text/html"
-        )
+        static = Path(__file__).parent / "static"
+        if request.url.path == "/studio/cad/engine.js":
+            return FileResponse(static / "cad-engine.js", media_type="text/javascript")
+        page = "cad.html" if request.url.path == "/studio/cad" else "studio.html"
+        return FileResponse(static / page, media_type="text/html")
 
     def authorize_owner(request: Request) -> None:
         with factory() as db:

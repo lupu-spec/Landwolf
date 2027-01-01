@@ -897,7 +897,7 @@ function busy(controller?: AbortController) {
   send.classList.toggle("busy", Boolean(task));
   send.ariaLabel = send.title = task ? "Stop generation" : "Send message";
   for (const node of document.querySelectorAll<HTMLButtonElement>(
-    "button:not(#send,#logout,#expand,#collapse,#scrim,#close,#show-files,#show-browser,.studio-pane button)",
+    "button:not(#send,#logout,#expand,#collapse,#scrim,#close,#show-files,#show-browser,#show-cad,#back-to-chat,.studio-pane button)",
   ))
     node.disabled = Boolean(task);
 }
@@ -1155,6 +1155,23 @@ function resize() {
   if (prompt.scrollHeight > prompt.clientHeight)
     prompt.style.height = prompt.scrollHeight + "px";
 }
+// Load the local engine on demand. Hiding the dialog preserves the model and chat draft.
+const cad = byId<HTMLDialogElement>("cad-workspace");
+byId("show-cad").onclick = () => {
+  hideRail();
+  cad.showModal();
+  if (!cad.querySelector("iframe")) {
+    const frame = el("iframe");
+    frame.title = "Local CAD editor";
+    frame.src = "/studio/cad";
+    cad.append(frame);
+  }
+};
+byId("back-to-chat").onclick = () => cad.close();
+cad.onclose = () => {
+  const launcher = byId("show-cad");
+  (launcher.offsetWidth ? launcher : byId("expand")).focus();
+};
 byId("new").onclick = newChat;
 byId("search").onclick = search;
 byId("connect").onclick = connect;
@@ -1221,7 +1238,8 @@ document.addEventListener("keydown", (e) => {
     e.key.toLowerCase() === "k" &&
     !task &&
     current &&
-    !dialog.open
+    !dialog.open &&
+    !cad.open
   ) {
     e.preventDefault();
     newChat();

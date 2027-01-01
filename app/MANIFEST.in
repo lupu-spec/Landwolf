@@ -1,3 +1,5 @@
+graft vendor/cadam
+include vendor/Geist-OFL.txt
 recursive-include tests *.py *.html *.mjs
 recursive-include web *.ts *.html *.css *.png *.jpg *.svg *.webp
 recursive-include scripts *.py *.mjs

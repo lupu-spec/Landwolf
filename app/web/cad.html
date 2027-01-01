@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local CAD · LandWolf</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/cad.css" />
+    <script type="module" src="/assets/cad.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/studio" aria-label="Back to AI Studio"
+        ><img alt="LandWolf" src="/assets/landwolf-logo.webp"
+      /></a>
+      <h1>Local CAD</h1>
+      <span class="local">On device</span>
+    </header>
+    <main>
+      <section class="preview" aria-label="Model preview">
+        <div class="bar">
+          <span id="size"></span>
+          <button id="fit" disabled>Fit view</button>
+        </div>
+        <canvas
+          tabindex="0"
+          aria-label="3D view. Drag to orbit and scroll to zoom."
+        ></canvas>
+        <img id="drawing" alt="2D drawing" hidden />
+        <div class="bar hint">
+          <span id="hint">Drag to orbit · Scroll to zoom</span>
+        </div>
+      </section>
+      <section class="work" aria-label="Model editor">
+        <div class="bar">
+          <select id="example" aria-label="Load an example">
+            <option value="">Examples</option>
+            <option value="block">Engraved block</option>
+            <option value="bracket">Honeycomb bracket</option>
+            <option value="vase">Twisted vase</option>
+            <option value="bolt">Hex bolt and nut</option>
+            <option value="plate">Plate outline · 2D</option>
+          </select>
+          <button id="open">Open SCAD</button>
+          <input type="file" id="file" accept=".scad" hidden />
+        </div>
+        <label for="command">Quick part</label>
+        <div class="bar">
+          <input
+            id="command"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="80 x 50 x 8 mm box"
+          />
+          <button id="create">Create</button>
+        </div>
+        <small
+          >Box or block · Length × height × thickness<br />Cylinder · Diameter ×
+          height · Use mm or in</small
+        >
+        <div class="bar section">
+          <label for="code">OpenSCAD</label><small>Ctrl / ⌘ + Enter</small>
+        </div>
+        <textarea
+          id="code"
+          spellcheck="false"
+          maxlength="65536"
+          autocorrect="off"
+          autocapitalize="off"
+        ></textarea>
+        <div class="actions">
+          <button id="render" class="primary">Render</button>
+          <button id="save">Save SCAD</button>
+          <button id="export" disabled>Export STL</button>
+        </div>
+        <output id="status" role="status"></output>
+        <div id="parameters"></div>
+        <footer>
+          Powered by CADAM and OpenSCAD ·
+          <a href="/assets/cad-notices.txt" target="_blank" rel="noopener"
+            >Licenses</a
+          ><br />Save your work before closing this tab.
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

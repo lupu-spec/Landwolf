@@ -21,6 +21,11 @@ with ZipFile(wheels[-1]) as wheel:
         "landwolf/studio_models.py",
         "landwolf/studio_requests.py",
         "landwolf/static/studio.html",
+        "landwolf/static/cad.html",
+        "landwolf/static/cad-engine.js",
+        "landwolf/static/assets/cad.js",
+        "landwolf/static/assets/cad.css",
+        "landwolf/static/assets/cad-notices.txt",
         "landwolf/static/assets/studio.js",
         "landwolf/static/assets/studio.css",
         "landwolf/static/assets/landwolf-browser.zip",
@@ -66,6 +71,10 @@ with open_tar(sdists[-1], "r:gz") as archive:
     sources = {name.partition("/")[2] for name in archive.getnames()}
     required_sources = {
         "web/property-context.ts",
+        "web/cad.ts",
+        "web/cad-engine.ts",
+        "vendor/cadam/src/vendor/openscad-wasm/openscad.wasm",
+        "vendor/cadam/LICENSE",
         "web/studio-documents.ts",
         "web/studio-reader.ts",
         "web/studio-pane.ts",
