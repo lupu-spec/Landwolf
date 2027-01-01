@@ -1,5 +1,23 @@
 # LandWolf release log
 
+## v0.31.0 — Describe a part in Studio chat
+
+[PR #72](https://github.com/lupu-spec/Landwolf/pull/72) adds **CAD** to
+[AI Studio](https://landwolf.ai/studio). Describe a part, rotate the model
+in the reply, ask for changes and download STL or editable SCAD. The browser
+handles supported shapes, labels and edits locally. Broader designs can use
+an already installed device model. CAD mode never sends the design to a
+hosted AI or CAD provider. Schema 18, authentication and billing are unchanged.
+
+- Staging `b7b568901e76944252e3aa197c9496852c7e082b` went live at 2027-01-01 04:22:28 UTC in Render deployment `dep-dcrijgajnfac738tefm0`.
+- Production `e603613a142eeeead9b0cfe7cbb74eee2da73813` went live at 2027-01-01 04:24:28 UTC in Render deployment `dep-dcrikgks728c73cqkgi0`.
+
+The [checked candidate](https://github.com/lupu-spec/Landwolf/actions/runs/53083280032)
+and both deployments share Git tree `e70d55c6a73d4483b0393daeb1d55cd3b3e851aa`.
+Both sites passed version, health, access, asset and sign-in checks.
+See [how to use CAD](app/docs/LOCAL_CAD.md) and the
+[verification record and example exports](app/docs/VERIFICATION.md).
+
 ## v0.30.0 — Local CAD in AI Studio
 
 [PR #71](https://github.com/lupu-spec/Landwolf/pull/71) adds **Local CAD** to
@@ -1117,8 +1135,8 @@ coverage, accounts and existing infrastructure are retained. See
 
 | Environment | Site | Observed release | Runtime commit | Last deployment (UTC) |
 | --- | --- | --- | --- | --- |
-| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.30.0 | `28194774864ee9d7dde74e1094e13ae96193faeb` | 2027-01-01 02:02:24 UTC |
-| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.30.0 | `e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` | 2027-01-01 01:59:50 UTC |
+| Production | [landwolf.ai](https://landwolf.ai/) (`www` redirects here) | v0.31.0 | `e603613a142eeeead9b0cfe7cbb74eee2da73813` | 2027-01-01 04:24:28 UTC |
+| Staging | [Isolated staging](https://landwolf-premium-staging.onrender.com/) | v0.31.0 | `b7b568901e76944252e3aa197c9496852c7e082b` | 2027-01-01 04:22:28 UTC |
 
 ## v0.4.0-beta.3 — Hunt result cards, live in isolated beta
 

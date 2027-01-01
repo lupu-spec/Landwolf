@@ -1,5 +1,101 @@
 # LandWolf verification
 
+## v0.31.0 — Local 3D models in Studio chat
+
+[PR #72](https://github.com/lupu-spec/Landwolf/pull/72) adds the **CAD**
+composer mode, `/cad`, local prompt recognition and inline 3D replies.
+[Instructions and limits](LOCAL_CAD.md) explain the ten supported shapes,
+units, follow-up edits and optional browser model. The local parser lives in
+`web/cad-description.ts`. The interactive reply and downloads live in
+`web/studio-cad.ts` and `web/studio.*`. Studio now starts with a bundled
+model list. The existing protected worker can run inside Studio.
+`landwolf/studio.py`, `landwolf/main.py`, the build, package checks, tests,
+docs and version files changed. No dependency, CADAM source, database or
+billing changes. The v0.30.0 image remains schema compatible.
+
+### Example and offline checks
+
+The [phone-width screenshot](cad-chat/chat-cad-webkit-390.png) shows the
+engraved DAN block in the reply. Download the exported [STL](cad-chat/DAN.stl)
+or [editable SCAD](cad-chat/DAN.scad). The block is 12 inches long, 4 inches
+high and 2 inches thick. The front engraving is ⅛ inch deep. Studio reports
+the mesh bounds in X, Y, Z order as 304.8 × 50.8 × 101.6 mm.
+
+The browser tests signed in as a local fixture owner. The first model fetched
+only the worker from LandWolf. With the browser offline, the tests resized the
+block, saved both formats, created a drilled plate, restored the first block,
+changed its lettering, stacked two solids and rejected an invalid bore. After
+reconnection, the connected chat request and handoff excluded CAD turns.
+A separate Chromium run exported all ten shapes offline after loading the
+worker. Each mesh had positive volume and exactly two triangles per edge.
+The sphere fit within 0.09 mm of its nominal diameter due to tessellation.
+All other dimensions checked were within 0.01 mm.
+
+### Deployment and checks
+
+- Staging `b7b568901e76944252e3aa197c9496852c7e082b` went live at 2027-01-01 04:22:28 UTC in Render deployment `dep-dcrijgajnfac738tefm0`.
+- Production `e603613a142eeeead9b0cfe7cbb74eee2da73813` went live at 2027-01-01 04:24:28 UTC in Render deployment `dep-dcrikgks728c73cqkgi0`.
+
+The staging and production trees match PR head `b2351efa656814547c498e98055a9002995ecfec`
+at tree `e70d55c6a73d4483b0393daeb1d55cd3b3e851aa`. Both databases were available with
+recent backup markers and successful WAL archival. No live restore was run.
+
+The [application run](https://github.com/lupu-spec/Landwolf/actions/runs/53083280032)
+also records each focused browser journey and both header comparisons.
+[Factory](https://github.com/lupu-spec/Landwolf/actions/runs/53083280025)
+and [legacy](https://github.com/lupu-spec/Landwolf/actions/runs/53083280033)
+passed on this candidate. Commands ran from `app/` unless noted.
+Each Passed command exited 0.
+
+| Command | Result |
+| --- | --- |
+| `uv sync --frozen --dev`, `npm ci`, `uv lock --check` | Passed |
+| `node_modules/.bin/prettier --write web/studio.{ts,css,html} web/cad-description.ts web/studio-cad.ts tests/cad-description.test.mjs`, `.venv/bin/ruff format landwolf/main.py landwolf/studio.py tests/test_studio.py tests/test_cad_browser.py` | Passed |
+| `.venv/bin/ruff format --check landwolf tests scripts`, `npm run format:check` | Passed |
+| `.venv/bin/ruff check landwolf tests scripts`, `npm run lint`, `.venv/bin/mypy landwolf`, `npm run typecheck` | Passed |
+| `node tests/cad-description.test.mjs`, `npm run test:unit` | Passed, 9 CAD tests in the 42-test suite |
+| `.venv/bin/pytest -q -m 'not browser' tests/test_version.py tests/test_studio.py`, `.venv/bin/pytest -q -m 'not browser'` | Passed, 33 focused and 811 full |
+| `.venv/bin/python scripts/check_postgres.py`, `.venv/bin/python scripts/check_restore.py` | Passed on disposable PostgreSQL 18 in CI, matching row digests in 49 tables |
+| `npm run build` | Passed including a clean install |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py -k chat` | Passed, desktop Chromium and phone-width WebKit |
+| `.venv/bin/pytest -q -m browser tests/test_cad_browser.py tests/test_studio_browser.py tests/test_studio_drive_browser.py tests/test_landing_browser.py` | Passed, 16 tests |
+| `PYTHONPATH=tests .venv/bin/python -m pytest -q -s /workspace/scratch/test_cad_mesh.py` | Passed, independent local check of 10 exported shapes |
+| `.venv/bin/pytest -q -x -m browser tests/test_header_css_browser.py`, `.venv/bin/pytest -q -m browser` | Passed in CI, 2 header comparisons and 188 full browser tests |
+| `.venv/bin/python -m build`, `.venv/bin/python scripts/check_package.py` | Passed |
+| `docker build -f /workspace/scratch/landwolf.Dockerfile --secret id=proxy_ca,src="$CODEX_PROXY_CERT" -t landwolf-local-cad:0.31.0 .` | Passed on the local Docker socket with the workspace CA temporarily mounted for package downloads. Render used the committed Dockerfile |
+| `.venv/bin/bandit -r landwolf`, `.venv/bin/pip-audit --local --skip-editable`, `npm audit --audit-level=moderate`, `npm run secrets` | Passed |
+| `.venv/bin/python -m landwolf.cli sync` with disposable SQLite | Passed, 8 automated feeds ready |
+| `PYTHONPATH=. .venv/bin/pytest -q` from `archive/legacy/` | Passed, 53 tests |
+| `git diff --check`, `git diff --check origin/main HEAD` before merge, `git diff --cached --check`, `git status --short` from root | Passed |
+| `git diff --exit-code --stat origin/main origin/staging`, `git diff --exit-code --stat HEAD origin/main` from the candidate checkout after merge | Passed, identical Git trees |
+| `.venv/bin/python /workspace/scratch/check-chat-cad.py staging b7b568901e76944252e3aa197c9496852c7e082b` | Passed |
+| `.venv/bin/python /workspace/scratch/check-chat-cad.py production e603613a142eeeead9b0cfe7cbb74eee2da73813` | Passed |
+
+The same script passed with `--baseline` for staging
+`e16ef9b0b9e1d35ceb5553be7f8d9be9146382a2` and production
+`28194774864ee9d7dde74e1094e13ae96193faeb` before promotion.
+The live checks compared version, commit, environment, payment mode, health,
+signed-out session and access to Studio, the CAD page and protected worker.
+Both sites served Studio and CAD JavaScript, CSS and license notices identical
+to the tested build. Chromium switched sign-in choices at 390 and 1440 pixels.
+The production www redirect passed. Neither service reported warnings or
+errors in the sampled application logs immediately after rollout.
+
+**Resolved issues.** Sandboxed Git network commands initially failed with
+exit 128. The network-enabled retries succeeded. Local Playwright used the
+installed browser libraries with host detection disabled. The full CI
+browser run used Playwright's standard dependency installation. Dependency
+deprecation warnings did not fail tests. Version pushes initially reference
+the previous deployment in the release table. The subsequent documentation
+commits record the two observed runtimes for the hosted checks.
+
+**Not run.** No owner credentials were used on either hosted site. Physical
+phones, a real installed browser language model and physical fabrication
+were not tested. Tests used a substitute for the browser model interface.
+CAD generation and exports require no hosted model. The user still needs
+a signed-in Studio session and an initial engine load from LandWolf.
+Save designs before reloading the tab.
+
 ## v0.30.0 — Local CAD inside Studio
 
 [PR #71](https://github.com/lupu-spec/Landwolf/pull/71) now opens CAD in
