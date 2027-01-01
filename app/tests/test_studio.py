@@ -123,6 +123,17 @@ def test_csrf_and_missing_key(client, owner_signed_in, upstream):
     assert not upstream
 
 
+def test_local_studio_startup_skips_remote_catalog(client, owner_signed_in, upstream):
+    client.app.state.settings.xfield_api_key = SecretStr("fixture")
+    response = client.post(
+        BASE + "/models", headers=owner_signed_in | {"X-LandWolf-Catalog": "reference"}, json={}
+    )
+    assert response.status_code == 200
+    assert response.json()["reference"] and response.json()["source"] == "server"
+    assert "fixture" not in response.text
+    assert not upstream
+
+
 def test_live_models_and_chat(client, owner_signed_in, upstream):
     client.app.state.settings.xfield_api_key = SecretStr("fixture")
     headers = owner_signed_in | {"X-XField-Key": "ignored"}

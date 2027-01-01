@@ -1897,3 +1897,157 @@ header [aria-expanded="true"] {
   color: white;
   background: #245fc6;
 }
+
+/* The model lives in the same message log as text replies. */
+#cad-local {
+  color: #8ce3c5;
+  font-size: 12px;
+  margin: 0 4px 8px;
+}
+#modes [data-mode="cad"][aria-pressed="true"] {
+  background: #1f4144;
+  color: #99efd7;
+}
+.cad-card {
+  background: #101722;
+  border: 1px solid #304055;
+  border-radius: 18px;
+  overflow: hidden;
+  white-space: normal;
+}
+.cad-heading,
+.cad-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.cad-heading span {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #bbcae1;
+}
+.cad-viewport {
+  position: relative;
+  height: clamp(210px, 31dvh, 380px);
+  background:
+    radial-gradient(#304055 1px, transparent 1px) center / 22px 22px,
+    radial-gradient(ellipse at center, #202f42, #0c1420);
+  border-block: 1px solid var(--stroke);
+}
+.cad-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.cad-viewport canvas:active {
+  cursor: grabbing;
+}
+.cad-viewport span {
+  position: absolute;
+  bottom: 6px;
+  width: 100%;
+  text-align: center;
+  color: #b2c2d6;
+  font-size: 12px;
+  pointer-events: none;
+}
+.cad-card small,
+.cad-card details {
+  display: block;
+  padding: 0 16px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cad-card summary {
+  cursor: pointer;
+}
+.cad-tools button {
+  min-height: 38px;
+  padding: 6px 12px;
+  color: #d2e4ff;
+  border: 1px solid #32435b;
+}
+.cad-tools .primary {
+  color: #fff;
+}
+.cad-tools button:first-child:not(.primary) {
+  margin-right: auto;
+}
+.cad-progress {
+  color: #bed1e9;
+}
+@container (max-width: 700px) {
+  #modes svg,
+  .separator {
+    display: none;
+  }
+  .toolbar {
+    gap: 4px;
+  }
+  .toolbar button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 420px) {
+  .cad-heading,
+  .cad-tools {
+    padding: 9px;
+    gap: 5px;
+  }
+  .cad-heading span {
+    margin-left: 0;
+    width: 100%;
+  }
+  .cad-tools button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .toolbar button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  #cad-local {
+    font-size: 11px;
+  }
+}
+@container (max-width: 355px) {
+  .toolbar #modes {
+    gap: 0;
+  }
+  #modes button {
+    font-size: 11px;
+  }
+  .toolbar #web-search {
+    width: 28px;
+    min-width: 28px;
+  }
+  .toolbar #send,
+  .toolbar #attach {
+    width: 30px;
+    height: 30px;
+    flex: none;
+  }
+}
+
+#messages:has(.cad-card) {
+  padding-block: 10px;
+}
+#messages .assistant:has(.cad-card):last-child {
+  margin-bottom: 4px;
+}
+#messages .user:has(+ .assistant .cad-card) {
+  margin-bottom: 12px;
+}
+#composer:has(#cad-local:not([hidden])) .toolbar {
+  margin-top: 6px;
+}
+@container (max-width: 450px) {
+  #composer:has(#cad-local:not([hidden])) #modes button {
+    padding-inline: 8px;
+  }
+}

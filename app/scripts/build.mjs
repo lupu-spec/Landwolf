@@ -37,6 +37,7 @@ await build({
 });
 await build({
   entryPoints: ["web/studio.ts"],
+  alias: { "cadam-viewer": "./vendor/cadam/src/utils/coloredOffMesh.ts" },
   bundle: true,
   format: "esm",
   target: "es2022",

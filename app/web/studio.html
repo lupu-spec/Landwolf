@@ -14,6 +14,9 @@
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-cad" viewBox="0 0 24 24">
+        <path d="M12 2 22 7v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10" />
+      </symbol>
       <symbol id="i-panel" viewBox="0 0 24 24">
         <rect x="3" y="4" width="18" height="16" rx="3" />
         <path d="M9 4v16" />
@@ -124,9 +127,7 @@
           aria-haspopup="dialog"
           aria-controls="cad-workspace"
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M12 2 22 7v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10" /></svg
-          >Local CAD
+          <svg aria-hidden="true"><use href="#i-cad" /></svg>Local CAD
         </button>
         <button id="library">
           <svg><use href="#i-models" /></svg>Model library
@@ -208,6 +209,9 @@
           <h1>What are we building?</h1>
         </div>
         <div id="composer">
+          <div id="cad-local" hidden>
+            On device · Describe a part or edit the last model
+          </div>
           <div id="attachments"></div>
           <textarea
             id="prompt"
@@ -253,6 +257,13 @@
               </button>
               <button data-mode="video" aria-pressed="false">
                 <svg><use href="#i-video" /></svg>Video
+              </button>
+              <button
+                data-mode="cad"
+                aria-pressed="false"
+                title="Generate a 3D model on this device"
+              >
+                <svg><use href="#i-cad" /></svg>CAD
               </button>
             </div>
             <button
