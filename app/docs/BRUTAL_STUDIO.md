@@ -6,7 +6,16 @@ Studio** or visit [/studio](https://landwolf.ai/studio) to preselect Studio.
 **LandWolf Property Search** is the default for visitors and new registrations.
 If your account lacks Studio access, continue to Property Search or sign out
 and use the owner account.
-The application returns the signed-in LandWolf owner to the studio after login.
+After signing in, visit [LandWolf](https://landwolf.ai/) to choose either
+workspace without entering your password again. **Switch Workspace** in the
+Property Search heading or Studio sidebar returns you to this chooser.
+On a phone, open the Studio sidebar first. If Studio has chats, a draft or
+an open CAD editor, choose **Open chooser in a new tab** to keep your work.
+Leaving the tab clears local work. Save any models or drafts you need first.
+Only **Sign out** ends the session. Session expiry and revocation still apply.
+Bookmarks to [Property Search](https://landwolf.ai/?open=property) or
+[AI Studio](https://landwolf.ai/studio) open that workspace directly.
+
 The server checks the same immutable owner ID as the CRM on the page and every
 API request. A customer, subscriber or project connector cannot use it. A service
 with no configured owner denies access. No grants, signup flow or data migration

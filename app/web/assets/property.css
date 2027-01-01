@@ -236,6 +236,18 @@
     background: var(--selected);
     color: var(--blue);
   }
+  .workspace-heading:has(#switch-workspace:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 10px 18px;
+  }
+  .workspace-heading:has(#switch-workspace:not([hidden])) .signed-in {
+    margin-left: auto;
+  }
+  #switch-workspace {
+    min-height: 44px;
+    gap: 8px;
+    text-decoration: none;
+  }
   .workspace .email-verification {
     font-size: 0.82rem;
     color: var(--muted);

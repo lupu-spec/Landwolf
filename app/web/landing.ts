@@ -12,6 +12,9 @@ export function setupLanding(facebookTrial: boolean) {
   const password = byId<HTMLInputElement>("password");
   const submit = byId<HTMLButtonElement>("auth-submit");
   const denied = byId("studio-denied");
+  const picker = byId("workspace-picker");
+  const signout = byId("signout");
+  const accountTools = signout.parentElement!;
   terrain(byId<HTMLCanvasElement>("studio-landscape"));
 
   function render(register = false) {
@@ -60,6 +63,41 @@ export function setupLanding(facebookTrial: boolean) {
   render(facebookTrial && !studio.checked);
 
   return {
+    get choosing() {
+      return !picker.hidden;
+    },
+    // Only a returning owner without a direct destination needs a choice.
+    // A fresh sign-in already selected a destination on the form.
+    get shouldChoose() {
+      const target = params.get("open");
+      const billing = params.get("billing");
+      return (
+        target !== "property" &&
+        target !== "studio" &&
+        target !== "crm" &&
+        billing !== "return" &&
+        billing !== "cancelled"
+      );
+    },
+    showPicker(email: string) {
+      choices.hidden = true;
+      byId("sign-in-panel").hidden = true;
+      byId("property-terms").hidden = true;
+      byId("picker-email").textContent = email;
+      byId("picker-account").append(signout);
+      signout.hidden = false;
+      picker.hidden = false;
+    },
+    showProperty(owner: boolean) {
+      byId("switch-workspace").hidden = !owner;
+      if (!owner) return;
+      // Reloading an open workspace should stay there. A new visit to / is neutral.
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("open") !== "crm") {
+        url.searchParams.set("open", "property");
+        window.history.replaceState(null, "", url);
+      }
+    },
     get registering() {
       return !profile.disabled;
     },
@@ -78,13 +116,17 @@ export function setupLanding(facebookTrial: boolean) {
       denied.querySelector("a")?.focus();
     },
     reset() {
+      picker.hidden = true;
+      byId("picker-email").textContent = "";
+      if (signout.parentElement !== accountTools) accountTools.append(signout);
+      byId("switch-workspace").hidden = true;
+      byId("sign-in-panel").hidden = false;
+      choices.hidden = false;
       denied.hidden = true;
       byId("auth-controls").hidden = false;
       choices.disabled = false;
-      if (studio.checked) {
-        property.checked = true;
-        updateUrl();
-      }
+      property.checked = true;
+      updateUrl();
       render();
     },
   };
